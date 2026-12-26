@@ -4,7 +4,9 @@ Ein lebendiges Aquarium aus Textzeichen, das das ganze Browserfenster füllt. Re
 
 *An interactive, full-window ASCII aquarium in plain JavaScript: schooling fish, real lighting, growing plants, algae to wipe off the glass, and a small Lotka–Volterra ecosystem. No dependencies, no build step – just open `index.html`. The user interface is in German.*
 
-![Mittag im klaren Wasser](bilder/mittag.jpg)
+**[Live ausprobieren / Live demo](https://janoverwaul.github.io/ascii-aquarium/)**
+
+[![Mittag im klaren Wasser](bilder/mittag.jpg)](https://janoverwaul.github.io/ascii-aquarium/)
 
 | Nacht | Schwarzwasser | Algen putzen |
 |---|---|---|
@@ -12,7 +14,7 @@ Ein lebendiges Aquarium aus Textzeichen, das das ganze Browserfenster füllt. Re
 
 ## Starten
 
-Repository herunterladen und `index.html` öffnen. Ein Webserver ist nicht nötig.
+Direkt im Browser unter [janoverwaul.github.io/ascii-aquarium](https://janoverwaul.github.io/ascii-aquarium/), oder das Repository herunterladen und `index.html` öffnen. Ein Webserver ist nicht nötig.
 
 ## Was es kann
 
