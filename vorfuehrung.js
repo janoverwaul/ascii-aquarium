@@ -36,6 +36,29 @@
 		{ name: 'Ausklang', dauer: 10, blende: 6, ein: { stunde: 30, lampeHell: .5, lampeX: .22 } }
 	];
 
+	/*
+	 * Szenen für eine Wunschlänge in Sekunden. Bis 3 Minuten die kurze Fassung, darüber ruhige
+	 * Durchläufe von etwa 15 Minuten. Licht und Farben wiederholen sich je Durchlauf, die Fische nie.
+	 */
+	function strecken(sekunden) {
+		if (sekunden <= 180) { const k = sekunden / SZENEN.reduce((s, z) => s + z.dauer, 0); return SZENEN.map(z => Object.assign({}, z, { dauer: z.dauer * k, blende: z.blende * k, ereignisse: (z.ereignisse || []).map(([s, f]) => [s * k, f]), wischen: z.wischen && z.wischen.map(s => s * k) })); }
+		const runden = Math.max(1, Math.round(sekunden / 900)), k = sekunden / runden / 900;
+		const D = [85, 115, 110, 95, 120, 100, 135, 65, 75], B = [28, 22, 28, 35, 35, 35, 22, 18, 35];
+		const F = (s, x, n) => [s * k, a => a.fuettern(a.W * x, a.oben, n)];
+		const E = [
+			[], [[12 * k, a => a.einsetzen('guppy', a.W * .45)], F(25, .6, 9), F(27, .55, 6), F(50, .35, 9), [62 * k, a => a.einsetzen('goldfisch', a.W * .7)], F(74, .7, 8), F(98, .4, 9)],
+			[[35 * k, a => a.einwerfen('flasche', a.W * .4)], F(60, .5, 8), F(88, .7, 8)], [F(38, .65, 9), F(70, .4, 8)], [],
+			[F(34, .4, 9), F(55, .7, 7), F(80, .3, 8)], [[99 * k, a => a.setOptionen({ algen: 0, lebenstempo: 1 })]], [F(20, .5, 9), F(42, .7, 8)], []
+		];
+		const liste = [];
+		for (let r = 0; r < runden; r++) SZENEN.forEach((z, i) => {
+			const n = Object.assign({}, z, { dauer: D[i] * k, blende: B[i] * k, ereignisse: E[i] });
+			if (z.wischen) { n.wischen = [101 * k, 130 * k]; n.ein = Object.assign({}, z.ein, { lebenstempo: 1.4, algen: Math.min(8, 2.6 / k) }); }
+			liste.push(n);
+		});
+		return liste;
+	}
+
 	const weich = q => { q = Math.min(1, Math.max(0, q)); return q * q * (3 - 2 * q); };
 	const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 	const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
@@ -128,5 +151,6 @@
 		}
 	}
 	Vorfuehrung.SZENEN = SZENEN;
+	Vorfuehrung.strecken = strecken;
 	global.Vorfuehrung = Vorfuehrung;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>ASCII-Aquarium aufnehmen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a3040'/%3E%3Cpath d='M5 13l5 5-5 5M25 18c-4-6-10-6-14 0 4 6 10 6 14 0z' fill='none' stroke='%23ff8a5c' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='7' r='4' fill='%23ff3b3b'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: dark; --flaeche: #123743; --linie: #2b5a66; --leise: #a9c0bf; --akzent: #ff8a5c; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #07212b; color: #f1e6cd; font: 16px/1.5 Consolas, Menlo, "DejaVu Sans Mono", monospace; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 26px; margin: 0 0 4px; }
+p { margin: 6px 0; color: var(--leise); max-width: 78ch; }
+form { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin: 18px 0; }
+label { display: grid; gap: 4px; }
+select, input { font: inherit; color: inherit; min-height: 44px; padding: 0 10px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 4px; }
+input { width: 110px; }
+button { font: inherit; min-height: 44px; padding: 0 20px; border: 0; border-radius: 4px; background: var(--akzent); color: #2a0f04; font-weight: 700; cursor: pointer; }
+button.zweit { background: var(--flaeche); color: inherit; font-weight: 400; }
+button:disabled, select:disabled, input:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+canvas { width: 100%; aspect-ratio: 16 / 9; display: block; background: #04121a; pointer-events: none; }
+#balken { height: 8px; background: var(--flaeche); margin: 12px 0; }
+#balken i { display: block; height: 100%; width: 0; background: var(--akzent); }
+#stand { color: #f1e6cd; min-height: 3em; white-space: pre-line; }
+</style>
+</head>
+<body>
+<main>
+	<h1>Aquarium aufnehmen</h1>
+	<p>Rechnet das Video Bild für Bild auf deiner Grafikkarte, so schnell sie kann. Lass diesen Tab währenddessen im Vordergrund, sonst bremst Chrome ihn aus.</p>
+	<form id="f">
+		<label>Länge in Minuten <input id="minuten" type="number" min="0.1" max="180" step="any" value="15"></label>
+		<label>Auflösung <select id="aufl"><option value="1920,1080,2">4K (3840 × 2160)</option><option value="1920,1080,1.3333333333">1440p (2560 × 1440)</option><option value="1920,1080,1">Full HD (1920 × 1080)</option></select></label>
+		<label>Bilder je Sekunde <select id="fps"><option>30</option><option>60</option></select></label>
+		<label>Qualität <select id="mbit"><option value="1">normal</option><option value="1.7" selected>hoch</option><option value="3">sehr hoch</option></select></label>
+		<button id="start">Aufnahme starten</button>
+		<button id="stopp" type="button" class="zweit" disabled>Beenden und speichern</button>
+	</form>
+	<div id="balken"><i></i></div>
+	<p id="stand" role="status">Bereit.</p>
+	<canvas id="becken" width="1920" height="1080" aria-label="Vorschau der Aufnahme"></canvas>
+</main>
+<script src="arten.js"></script>
+<script src="core.js"></script>
+<script src="vorfuehrung.js"></script>
+<script src="mp4.js"></script>
+<script src="aufnahme.js"></script>
+</body>
+</html>

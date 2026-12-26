@@ -43,6 +43,10 @@ Direkt im Browser unter [janoverwaul.github.io/ascii-aquarium](https://janoverwa
 | `P` / `M` | Pause / Bedienung ausblenden |
 | `H` | alle Kürzel |
 
+## Video aufnehmen
+
+`aufnahme.html` in Chrome oder Edge öffnen, Länge und Auflösung (bis 4K) wählen, starten. Die Vorführung wird Bild für Bild gerechnet und per WebCodecs direkt als MP4 gespeichert, möglichst mit dem Video-Encoder der Grafikkarte.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -51,6 +55,7 @@ Direkt im Browser unter [janoverwaul.github.io/ascii-aquarium](https://janoverwa
 | `arten.js` | Figuren und Eigenschaften der Tiere, Pflanzen und Gegenstände |
 | `vorfuehrung.js` | Szenen für den automatischen Wechsel |
 | `ui.js`, `style.css` | Bedienleisten, Tastatur, Dialoge |
+| `aufnahme.html`, `aufnahme.js`, `mp4.js` | Videoaufnahme |
 
 Der Kern läuft auch ohne Bedienung auf jedem `<canvas>`:
 

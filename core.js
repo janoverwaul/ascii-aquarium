@@ -1,5 +1,5 @@
 /*!
- * core.js – Kern des ASCII-Aquariums, Version 0.3.4
+ * core.js – Kern des ASCII-Aquariums, Version 0.4.0
  * Simulation, Licht und Zeichnen auf einem Canvas, ohne Abhängigkeiten.
  *
  *   <script src="arten.js"></script>
@@ -15,13 +15,13 @@
 	'use strict';
 
 	const { FISCHE, PFLANZEN, DEKO, FREMDKOERPER } = global.AquariumArten;
-	const VERSION = '0.3.4';
+	const VERSION = '0.4.0';
 
 	const STANDARD = {
 		// Modus: 'unterhaltung' pflegt sich selbst, 'pflege' lebt, stirbt und veralgt
 		modus: 'unterhaltung', lebenstempo: 1, vermehrung: 1, raeuberhunger: 1, algen: 1,
 		// Allgemein
-		tempo: 1, besatz: 1, zeichen: 0, leuchten: .5, maxDpr: 1.75, raster: false, gefuehle: true,
+		tempo: 1, besatz: 1, zeichen: 0, leuchten: .5, maxDpr: 1.75, groesse: null, raster: false, gefuehle: true,
 		// Umgebung
 		tagmodus: 'manuell', stunde: 15, lampe: true, lampeHell: 1, lampeX: .3, lampeBreite: .55, lampeFarbe: '#ffe2b0',
 		wasser: 'klar', truebung: .35, stroemung: .5, blasen: .5, bewuchs: .65, wachstum: 1, deko: .5,
@@ -91,7 +91,7 @@
 		/* ---------- Optionen und Ereignisse ---------- */
 
 		setOptionen(neu) {
-			const alt = this.o.zeichen, altDpr = this.o.maxDpr, altModus = this.o.modus;
+			const alt = this.o.zeichen, altDpr = this.o.maxDpr + '|' + this.o.groesse, altModus = this.o.modus;
 			for (const [k, v] of Object.entries(neu || {})) {
 				if (!(k in STANDARD)) { this._warnen(k, `unbekannte Option "${k}"`); continue; }
 				let w = v;
@@ -102,6 +102,9 @@
 					if (!AUSWAHL[k].includes(v)) { this._warnen(k, `"${k}" kennt "${v}" nicht`); w = STANDARD[k]; }
 				} else if (k === 'lampeFarbe') {
 					if (!/^#[0-9a-f]{6}$/i.test(v)) { this._warnen(k, 'lampeFarbe braucht #rrggbb'); w = STANDARD[k]; }
+				} else if (k === 'groesse') {
+					// feste Bildgröße [Breite, Höhe, Pixel je Einheit] für Aufnahmen, null = Größe des Canvas
+					w = Array.isArray(v) && v.length === 3 && v.every(n => n > 0) ? v.map(Number) : null;
 				} else if (k === 'extra') {
 					w = {};
 					for (const a in v || {}) if (FISCHE[a] && Number.isFinite(v[a])) w[a] = kl(Math.round(v[a]), -80, 40);
@@ -109,7 +112,7 @@
 				this.o[k] = w;
 			}
 			if (this.cols) {
-				if (this.o.zeichen !== alt || this.o.maxDpr !== altDpr) this._groesse();
+				if (this.o.zeichen !== alt || this.o.maxDpr + '|' + this.o.groesse !== altDpr) this._groesse();
 				if (this.o.modus !== altModus) this._modusWechsel();
 				if ('bewuchs' in neu || 'deko' in neu) this._bepflanzen();
 			}
@@ -139,10 +142,10 @@
 		/* ---------- Raster und Fenstergröße ---------- */
 
 		_groesse() {
-			const r = this.canvas.getBoundingClientRect();
+			const fest = this.o.groesse, r = fest ? { width: fest[0], height: fest[1] } : this.canvas.getBoundingClientRect();
 			const W = Math.max(120, r.width), H = Math.max(120, r.height);
 			const px = this.o.zeichen >= 8 ? this.o.zeichen : kl(Math.round(Math.sqrt(W * H) / 78), 11, 20);
-			const dpr = Math.min(global.devicePixelRatio || 1, this.o.maxDpr);
+			const dpr = fest ? fest[2] : Math.min(global.devicePixelRatio || 1, this.o.maxDpr);
 			if (W === this.W && H === this.H && px === this.px && dpr === this.dpr) return;
 			const altH = this.H, altU = this.cols ? this.unten : 0;
 			this.W = W; this.H = H; this.px = px; this.dpr = dpr;
@@ -1300,6 +1303,15 @@
 			if (dt && this.o.tempo && !this.pause) this._schritt(dt * this.o.tempo);
 			this._zeichnen();
 			this.dauer = (this.dauer || 8) * .95 + (performance.now() - a) * .05;
+		}
+
+		/** ein einzelnes Bild rechnen und zeichnen; ab dem ersten Aufruf ruht die eigene Schleife */
+		bild(dt) {
+			cancelAnimationFrame(this._raf);
+			this._zeit(dt);
+			if (this.o.tempo) this._schritt(dt * this.o.tempo);
+			this._zeichnen();
+			return this;
 		}
 
 		pausieren(an = !this.pause) { this.pause = !!an; this._melden('pause', { pause: this.pause }); return this; }
