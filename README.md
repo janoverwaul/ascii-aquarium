@@ -1,0 +1,92 @@
+# ASCII-Aquarium `>=='>`
+
+Ein lebendiges Aquarium aus Textzeichen, das das ganze Browserfenster füllt. Reines JavaScript, keine Abhängigkeiten, kein Build.
+
+*An interactive, full-window ASCII aquarium in plain JavaScript: schooling fish, real lighting, growing plants, algae to wipe off the glass, and a small Lotka–Volterra ecosystem. No dependencies, no build step – just open `index.html`. The user interface is in German.*
+
+![Mittag im klaren Wasser](bilder/mittag.jpg)
+
+| Nacht | Schwarzwasser | Algen putzen |
+|---|---|---|
+| ![Nacht mit leuchtender Qualle](bilder/nacht.jpg) | ![Schwarzwasser](bilder/schwarzwasser.jpg) | ![Scheibe putzen](bilder/algen.jpg) |
+
+## Starten
+
+Repository herunterladen und `index.html` öffnen. Ein Webserver ist nicht nötig.
+
+## Was es kann
+
+- **Dreizehn Tierarten:** Neonsalmler, Guppy, Goldfisch, Skalar, Kampffisch, Kugelfisch, Panzerwels, Garnele, Qualle, Raubbarsch, Antennenwels, große und kleine Schnecke
+- **Verhalten:** Schwarm nach den Boids-Regeln, Revier, Scheu, Neugier, Eingewöhnung von Neulingen, Schlaf bei Nacht
+- **Licht:** Tageszeit, verschiebbare Lampe mit Farbe und Kegel, Lichtstrahlen, Schatten, leuchtende Tiere
+- **Pflanzen:** wachsen Zeichen für Zeichen nach Licht und weichen Fischen aus
+- **Eingreifen:** streicheln, füttern, klopfen, jagen, locken, Dinge einwerfen, Kescher, Scheibe putzen
+- **Fenstergröße:** der Besatz passt sich an, beim Verkleinern schwimmen Fische hinaus
+
+### Zwei Modi
+
+- **Unterhaltung** pflegt sich selbst. Keiner jagt, stirbt oder vermehrt sich, Pflanzen werden automatisch gestutzt.
+- **Pflege** lebt: Räuber und Beute folgen einem einfachen Lotka-Volterra-Modell, Pflanzen welken und treiben neu aus, Algen überziehen die Scheibe.
+
+## Tastatur
+
+| Taste | Wirkung |
+|---|---|
+| `1`–`8` | Werkzeug wählen |
+| `Leertaste` | Werkzeug am Zeiger ausführen |
+| `N` / `O` | Fisch einsetzen / Gegenstand wechseln |
+| `T` / `D` | Tag und Nacht / Lampe |
+| `C` | Modus wechseln |
+| `A` | Vorführung: Szenen wechseln von selbst |
+| `P` / `M` | Pause / Bedienung ausblenden |
+| `H` | alle Kürzel |
+
+## Aufbau
+
+| Datei | Inhalt |
+|---|---|
+| `core.js` | Simulation, Licht, Zeichnen |
+| `arten.js` | Figuren und Eigenschaften der Tiere, Pflanzen und Gegenstände |
+| `vorfuehrung.js` | Szenen für den automatischen Wechsel |
+| `ui.js`, `style.css` | Bedienleisten, Tastatur, Dialoge |
+
+Der Kern läuft auch ohne Bedienung auf jedem `<canvas>`:
+
+```html
+<canvas id="becken" style="width:100%;height:400px"></canvas>
+<script src="arten.js"></script>
+<script src="core.js"></script>
+<script>
+	const aq = new Aquarium(document.getElementById('becken'), { wasser: 'riff', stunde: 14 });
+	aq.on('gefressen', e => console.log(e.art));
+</script>
+```
+
+Eine neue Fischart ist ein weiterer Eintrag in `arten.js`: Figur nach rechts, gleich lange Farbzeilen, Palette und ein paar Werte für Tempo, Tiefe und Verhalten.
+
+### Eigenes Impressum
+
+Wer die Seite selbst betreibt, legt neben `index.html` eine Datei `impressum.js` an. Dann erscheint in der Leiste „Allgemein“ ein Impressum-Knopf, ohne die Datei gibt es ihn nicht:
+
+```js
+window.AQUARIUM_IMPRESSUM = {
+	zeilen: ['Vorname Nachname', 'Straße 1', '12345 Ort'],
+	mail: 'mail@example.org'
+};
+```
+
+## Vorbilder
+
+Programm und Figuren sind neu geschrieben. Ideen stammen aus diesen Projekten:
+
+- [asciiquarium](https://github.com/cmatsuoka/asciiquarium) von Kirk Baucom, Fork von Claudio Matsuoka (GPL-2.0-or-later)
+- [Asciiquarium Redux](https://github.com/cognitivegears/asciiquarium_redux) von Nathaniel Byrd (GPL-2.0-or-later)
+- [ASCII Fish Tank](https://github.com/Dev-Joel-S/ascii-fish-tank) von Joel Summa (MIT)
+- [aquarium-ascii](https://github.com/Dan-Art-Projects/aquarium-ascii) von Dan-Art-Projects (MIT)
+- [lifecycler](https://github.com/cxreiff/lifecycler) von cxreiff (MIT / Apache-2.0)
+- [akvarium](https://github.com/lmas/akvarium) von lmas (GPL-3.0)
+- [Boids](https://www.red3d.com/cwr/boids/) von Craig Reynolds
+
+## Lizenz
+
+[MIT](LICENSE) © 2026 Jan Overwaul

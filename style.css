@@ -1,0 +1,108 @@
+/* style.css – Bedienung des ASCII-Aquariums, (c) 2026 Jan Overwaul – MIT */
+:root {
+	color-scheme: dark;
+	--grund: #07212bf2; --flaeche: #123743; --linie: #2b5a66;
+	--schrift: #f1e6cd; --leise: #a9c0bf; --akzent: #ff8a5c;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #04121a; }
+body { color: var(--schrift); font: 15px/1.45 Consolas, Menlo, "DejaVu Sans Mono", "Liberation Mono", monospace; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+a { color: #ffb48f; }
+
+/* Hinweis nach Tastendruck */
+#hinweis { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); margin: 0; padding: 8px 14px; max-width: calc(100vw - 24px); background: var(--grund); border-radius: 4px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+#hinweis.an { opacity: 1; }
+
+/* Dock und Leisten: nur die Kästen selbst fangen Klicks ab */
+#bedienung { position: fixed; inset: 56px 0 0; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none; }
+#leisten { display: flex; justify-content: center; align-items: stretch; gap: 8px; min-height: 0; max-width: 100%; }
+#werkzeugplatz { flex: none; max-width: 100%; }
+#dock { display: flex; gap: 4px; max-width: 100%; }
+#dock, .leiste { pointer-events: auto; background: var(--grund); border-radius: 6px; }
+#dock { padding: 4px; }
+#dockknoepfe { display: flex; gap: 4px; }
+#dock button { min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 4px; background: none; white-space: nowrap; }
+#dock button:hover { background: var(--flaeche); }
+#dock button[aria-pressed=true] { background: var(--akzent); color: #2a0f04; }
+#dock b { color: var(--akzent); font-weight: 700; margin-right: 7px; }
+#dock button[aria-pressed=true] b { color: inherit; }
+[hidden] { display: none !important; }
+
+.leiste { width: 292px; min-height: 0; display: flex; flex-direction: column; }
+.leiste > header, dialog > header { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 0 14px; }
+.leiste h2, dialog h2 { font-size: 16px; margin: 0; }
+.leiste header button, dialog header button { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--leise); }
+.leiste header button:hover, dialog header button:hover { color: var(--akzent); }
+.inhalt { padding: 0 14px 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; }
+
+.regler { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; padding: 3px 0; }
+.regler output { color: var(--leise); }
+.regler input[type=range] { grid-column: 1 / -1; width: 100%; height: 26px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--linie); border-radius: 2px; }
+input[type=range]::-moz-range-track { height: 4px; background: var(--linie); border-radius: 2px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 22px; margin-top: -9px; background: var(--akzent); border-radius: 2px; }
+input[type=range]::-moz-range-thumb { width: 12px; height: 22px; border: 0; background: var(--akzent); border-radius: 2px; }
+.zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.zeile select { min-height: 36px; max-width: 160px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 4px; padding: 0 6px; }
+.zeile input[type=color] { width: 60px; height: 34px; padding: 2px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 4px; }
+.schalter { width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.schalter i { font-style: normal; white-space: nowrap; color: var(--leise); }
+.schalter[aria-pressed=true] i { color: var(--akzent); }
+.knoepfe { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
+.knoepfe button { flex: 1 1 auto; min-height: 40px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--flaeche); }
+.knoepfe button:hover { background: var(--linie); }
+.zahl { margin: 4px 0; color: var(--leise); }
+.wahl2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.wahl2 button { min-height: 44px; border: 0; border-radius: 4px; background: var(--flaeche); }
+.wahl2 button:hover { background: var(--linie); }
+.wahl2 button[aria-pressed=true] { background: var(--akzent); color: #2a0f04; }
+.verlauf { margin: 8px 0 2px; font-size: 13px; line-height: 1.05; color: #7fe3f5; }
+.verlauf b { color: var(--akzent); font-weight: 400; }
+
+/* Interaktion: flache Werkzeugleiste über die Breite */
+#leiste-interaktion { width: auto; }
+#leiste-interaktion header { display: none; }
+#leiste-interaktion .inhalt { padding: 8px 10px; }
+.werkzeuge { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.werkzeuge button { min-width: 100px; min-height: 52px; padding: 4px 8px; border: 0; border-radius: 4px; background: var(--flaeche); display: grid; justify-items: center; align-content: center; }
+.werkzeuge button b { color: var(--akzent); white-space: pre; }
+.werkzeuge button:hover { background: var(--linie); }
+.werkzeuge button[aria-pressed=true] { background: var(--akzent); color: #2a0f04; }
+.werkzeuge button[aria-pressed=true] b { color: inherit; }
+kbd { font: inherit; font-size: 13px; opacity: .75; }
+.unter { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px; }
+.unter .zeile button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 4px; background: var(--flaeche); }
+.unter .zeile button:hover { background: var(--linie); }
+
+dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--linie); border-radius: 6px; background: #07212b; color: var(--schrift); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; }
+dialog::backdrop { background: #020a10b0; }
+dialog > header { position: sticky; top: 0; background: #07212b; padding-left: 20px; }
+dialog > :not(header) { margin-left: 20px; margin-right: 20px; }
+dialog > :last-child { margin-bottom: 20px; }
+dialog h3 { font-size: 15px; margin-top: 22px; }
+dialog ul { padding: 0; list-style: none; }
+dialog li { padding: 7px 0; border-top: 1px solid #1b444f; color: var(--leise); }
+dialog li small { font-size: 13px; margin-left: 6px; color: var(--schrift); }
+#kuerzel dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin: 6px 0 18px; }
+#kuerzel dt { color: var(--akzent); min-width: 72px; }
+#kuerzel dd { margin: 0; }
+
+@media (max-width: 960px) {
+	#leisten { width: 100%; }
+	.leiste { width: min(420px, 100%); max-height: 50dvh; }
+	#leiste-interaktion { width: 100%; }
+	.werkzeuge { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); }
+	.werkzeuge button { min-width: 0; min-height: 50px; font-size: 13px; padding: 4px 2px; }
+}
+@media (max-width: 760px) {
+	#bedienung { padding: 6px; }
+	#menue span, #dock b { margin: 0; }
+	#menue span { display: none; }
+	#dock button { flex: none; padding: 0 7px; font-size: 13px; }
+	#dockknoepfe b, kbd { display: none; }
+	#dock, #dockknoepfe { gap: 1px; overflow-x: auto; scrollbar-width: none; }
+}

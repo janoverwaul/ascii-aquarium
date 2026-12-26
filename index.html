@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>ASCII-Aquarium</title>
+<meta name="claude:search" content="Interaktives ASCII-Aquarium im ganzen Browserfenster: farbige Fische aus Textzeichen, wachsende Pflanzen, verschiebbare Lampe, Tag und Nacht. Man kann streicheln, füttern, klopfen, jagen, locken, Dinge einwerfen, Algen von der Scheibe putzen und Schwarmverhalten per Regler ändern. Zwei Modi: Unterhaltung pflegt sich selbst, im Pflegemodus gibt es Räuber-Beute-Zyklen, welkende Pflanzen und Algen. Verwandt mit asciiquarium, fish tank, boids.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a3040'/%3E%3Cpath d='M6 10l6 6-6 6M27 16c-4-7-11-7-15 0 4 7 11 7 15 0z' fill='none' stroke='%23ff8a5c' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='21' cy='15' r='1.6' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="becken" aria-label="Aquarium aus Textzeichen. Bedienung über die Leisten am unteren Rand oder per Tastatur, Taste H zeigt alle Kürzel."></canvas>
+<p id="hinweis" role="status"></p>
+
+<div id="bedienung">
+	<div id="leisten"></div>
+	<div id="werkzeugplatz"></div>
+	<nav id="dock" aria-label="Bedienleisten">
+		<button id="menue" type="button" aria-expanded="true" aria-controls="dockknoepfe" title="Bedienung ein- und ausblenden (M)"><b aria-hidden="true">[=]</b><span>Bedienung</span></button>
+		<div id="dockknoepfe"></div>
+	</nav>
+</div>
+
+<dialog id="hilfe" aria-labelledby="hilfe-t">
+	<header><h2 id="hilfe-t">Tastatur</h2><button type="button" data-zu aria-label="Schließen">[x]</button></header>
+	<div id="kuerzel"></div>
+</dialog>
+
+<dialog id="quellen" aria-labelledby="qu-t">
+	<header><h2 id="qu-t">Quellen und Vorbilder</h2><button type="button" data-zu aria-label="Schließen">[x]</button></header>
+	<p>Programm und Figuren sind neu geschrieben. Ideen stammen aus diesen Projekten mit freier Lizenz:</p>
+	<ul>
+		<li><a href="https://github.com/cmatsuoka/asciiquarium" target="_blank" rel="noopener">asciiquarium</a> von Kirk Baucom, Fork von Claudio Matsuoka <small>GPL-2.0-or-later</small><br>das Original: Aquarium aus Textzeichen</li>
+		<li><a href="https://github.com/cognitivegears/asciiquarium_redux" target="_blank" rel="noopener">Asciiquarium Redux</a> von Nathaniel Byrd <small>GPL-2.0-or-later</small><br>wachsende Pflanzen, Wenden, Räuber und Beute</li>
+		<li><a href="https://github.com/Dev-Joel-S/ascii-fish-tank" target="_blank" rel="noopener">ASCII Fish Tank</a> von Joel Summa <small>MIT</small><br>Leuchteffekt, Tag und Nacht, Neugier</li>
+		<li><a href="https://github.com/Dan-Art-Projects/aquarium-ascii" target="_blank" rel="noopener">aquarium-ascii</a> von Dan-Art-Projects <small>MIT</small><br>Zeichenraster auf Canvas im ganzen Fenster</li>
+		<li><a href="https://github.com/cxreiff/lifecycler" target="_blank" rel="noopener">lifecycler</a> von cxreiff <small>MIT / Apache-2.0</small><br>Füttern per Klick, Tag-Nacht-Umschalter</li>
+		<li><a href="https://github.com/lmas/akvarium" target="_blank" rel="noopener">akvarium</a> von lmas <small>GPL-3.0</small><br>Fischschwarm nach den Boids-Regeln</li>
+	</ul>
+	<p>Das Schwarmverhalten folgt dem Boids-Modell von <a href="https://www.red3d.com/cwr/boids/" target="_blank" rel="noopener">Craig Reynolds</a> (1986).</p>
+	<p>ASCII-Aquarium <span id="version">0.3.2</span>, © 2026 Jan Overwaul, MIT-Lizenz. Einstellungen bleiben nur in deinem Browser gespeichert, es werden keine Daten übertragen.</p>
+</dialog>
+
+<!-- optional: Betreiberangaben. Fehlt die Datei, gibt es keinen Impressum-Knopf. -->
+<script src="impressum.js"></script>
+<script src="arten.js"></script>
+<script src="core.js"></script>
+<script src="vorfuehrung.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
