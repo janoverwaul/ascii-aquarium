@@ -1,5 +1,5 @@
 /*!
- * core.js – Kern des ASCII-Aquariums, Version 0.3.2
+ * core.js – Kern des ASCII-Aquariums, Version 0.3.4
  * Simulation, Licht und Zeichnen auf einem Canvas, ohne Abhängigkeiten.
  *
  *   <script src="arten.js"></script>
@@ -15,7 +15,7 @@
 	'use strict';
 
 	const { FISCHE, PFLANZEN, DEKO, FREMDKOERPER } = global.AquariumArten;
-	const VERSION = '0.3.2';
+	const VERSION = '0.3.4';
 
 	const STANDARD = {
 		// Modus: 'unterhaltung' pflegt sich selbst, 'pflege' lebt, stirbt und veralgt
@@ -780,9 +780,11 @@
 					let best = -1e9;
 					const weit = wels ? 420 : 130;
 					for (let k = 0; k < 16; k++) {
-						const x = kl(f.x + zf(-weit, weit), hb + 6, this.W - hb - 6), y = kl(f.y + zf(-weit, weit) * .7, this.oben + hh + 6, this.H - hh - 4);
+						// nur Ziele innerhalb der Scheibe würfeln, sonst zieht es die Tiere in die Ecken
+						const l = hb + 6, r = this.W - hb - 6, o1 = this.oben + hh + 6, u = this.H - hh - 4;
+						const x = zf(Math.max(l, Math.min(r, f.x) - weit), Math.min(r, Math.max(l, f.x) + weit)), y = zf(Math.max(o1, f.y - weit * .7), Math.min(u, f.y + weit * .7));
 						const i = kl(Math.round(y / this.ch), 0, this.rows - 1) * this.cols + kl(Math.round(x / this.cw), 0, this.cols - 1);
-						const w = this.alge[i] * 4 - Math.hypot(x - f.x, y - f.y) / weit * .5 + Math.random() * .4;
+						const w = this.alge[i] * 4 - Math.hypot(x - f.x, y - f.y) / weit * (this.algenAnteil > .01 ? .5 : 0) + Math.random() * .4;
 						if (w > best) { best = w; f.wx = x; f.wy = y; }
 					}
 					f.ziel = 1; f.rast = 0; f.wT = wels ? zf(5, 12) : zf(14, 30);
@@ -1077,7 +1079,7 @@
 			[this.dach, this.dachNeu] = [this.dachNeu, this.dach];
 
 			/* 5. Platz für Fische freiräumen, damit sie sich vom Wasser abheben */
-			for (const f of this.fische) if (!f.a.scheibe) this._freiraeumen(f, this._figur(f));
+			for (const f of this.fische) this._freiraeumen(f, this._figur(f));
 			for (const d of this.dinge) this._freiraeumen({ x: d.x, y: d.y, z: 1 }, d.a.fig);
 
 			/* 6. Alles auf den Canvas: Zeilen weiß setzen, dann Zellfarben hineinstanzen */
@@ -1254,11 +1256,6 @@
 			let px = f.x, py = f.y;
 			if (o.raster) { px = Math.round(px / cw) * cw; py = Math.round(py / ch) * ch; }
 			this._schrift(f.z);
-			if (a.scheibe) {
-				// dunkle Unterlage, damit sich das Tier von Fischen und Algen dahinter abhebt
-				this.ctx.fillStyle = 'rgba(5,20,26,.72)';
-				zeilen.forEach((z, y) => { const p = z.search(/\S/), e = z.trimEnd().length; this.ctx.fillRect(px + (p - fig.b / 2) * cw * f.z, py + (y - fig.h / 2) * ch * f.z, (e - p) * cw * f.z, ch * f.z + .5); });
-			}
 			this.ctx.globalAlpha = f.tot ? kl((14 - f.tot) / 6, 0, 1) : 1;
 			const l = this._lichtBei(f.x, f.y), blass = f.tot ? .8 : f.fremd * .55, eigen = a.leuchtet ? .35 + this.dunkel * .4 : .32;
 			const lauf = Math.hypot(f.vx, f.vy), amp = o.raster || a.qualle || a.scheibe || f.tot ? 0 : Math.min(3.2, .5 + lauf * .028) * f.z;
