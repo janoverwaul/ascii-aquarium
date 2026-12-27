@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Baut eine einzige Datei: bin/Release/net48/ASCII-Aquarium.scr. .NET Framework 4.8 gehört zu Windows 11. -->
+	<PropertyGroup>
+		<TargetFramework>net48</TargetFramework>
+		<OutputType>WinExe</OutputType>
+		<LangVersion>7.3</LangVersion>
+		<AssemblyName>ASCII-Aquarium</AssemblyName>
+		<RootNamespace>AsciiAquarium</RootNamespace>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<ApplicationIcon>aquarium.ico</ApplicationIcon>
+		<Prefer32Bit>false</Prefer32Bit>
+		<DebugType>none</DebugType>
+		<SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+		<GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
+		<AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+		<!-- dieselbe Version wie das Aquarium -->
+		<Kern>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../core.js'))</Kern>
+		<Version>$([System.Text.RegularExpressions.Regex]::Match($(Kern), "VERSION = '([0-9.]+)'").Groups[1].Value)</Version>
+		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+		<Product>ASCII-Aquarium</Product>
+		<AssemblyTitle>ASCII-Aquarium Bildschirmschoner</AssemblyTitle>
+		<Company>Jan Overwaul</Company>
+		<Copyright>© 2026 Jan Overwaul – MIT</Copyright>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+		<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" GeneratePathProperty="true" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Reference Include="System.Windows.Forms" />
+		<Reference Include="System.Drawing" />
+	</ItemGroup>
+
+	<!-- das Aquarium selbst, unverändert aus dem Hauptordner -->
+	<ItemGroup>
+		<EmbeddedResource Include="../schoner.html;../style.css;../arten.js;../core.js;../vorfuehrung.js;../verbund.js;../schoner.js" LogicalName="web/%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<!-- WebView2 steckt mit in der Datei, siehe Bausteine.cs -->
+	<Target Name="WebView2Einbetten" BeforeTargets="AssignTargetPaths">
+		<ItemGroup>
+			<EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="dll/Microsoft.Web.WebView2.Core.dll" />
+			<EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="dll/Microsoft.Web.WebView2.WinForms.dll" />
+			<EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" LogicalName="lader/x64" />
+			<EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-arm64/native/WebView2Loader.dll" LogicalName="lader/arm64" />
+			<EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" LogicalName="WebView2-Lizenz.txt" />
+		</ItemGroup>
+	</Target>
+	<Target Name="AlsSchoner" AfterTargets="Build">
+		<Copy SourceFiles="$(OutDir)ASCII-Aquarium.exe" DestinationFiles="$(OutDir)ASCII-Aquarium.scr" />
+	</Target>
+</Project>
