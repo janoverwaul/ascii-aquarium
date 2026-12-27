@@ -6,6 +6,8 @@ Ein lebendiges Aquarium aus Textzeichen, das das ganze Browserfenster füllt. Re
 
 **[Live ausprobieren / Live demo](https://janoverwaul.github.io/ascii-aquarium/)**
 
+**Video auf YouTube:** [Demo, 2 Minuten](https://youtu.be/QKtxtbTYnms) · [Aquarium zum Laufenlassen, 1 Stunde / 1 hour](https://youtu.be/GuRMuyoE0Ko)
+
 [![Mittag im klaren Wasser](bilder/mittag.jpg)](https://janoverwaul.github.io/ascii-aquarium/)
 
 | Nacht | Schwarzwasser | Algen putzen |
