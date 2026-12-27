@@ -6,6 +6,8 @@ Ein lebendiges Aquarium aus Textzeichen, das das ganze Browserfenster füllt. Re
 
 **[Live ausprobieren / Live demo](https://janoverwaul.github.io/ascii-aquarium/)**
 
+**[Bildschirmschoner für Windows 11 / Windows screen saver](https://github.com/janoverwaul/ascii-aquarium/releases/latest)**
+
 **Video auf YouTube:** [Demo, 2 Minuten](https://youtu.be/QKtxtbTYnms) · [Aquarium zum Laufenlassen, 1 Stunde / 1 hour](https://youtu.be/GuRMuyoE0Ko)
 
 [![Mittag im klaren Wasser](bilder/mittag.jpg)](https://janoverwaul.github.io/ascii-aquarium/)
@@ -48,6 +50,20 @@ Direkt im Browser unter [janoverwaul.github.io/ascii-aquarium](https://janoverwa
 
 ## Bildschirmschoner
 
+### Für Windows 11
+
+[`ASCII-Aquarium.scr` herunterladen](https://github.com/janoverwaul/ascii-aquarium/releases/latest), in einen festen Ordner legen, Rechtsklick, **Installieren**. Das ganze Aquarium steckt in dieser einen Datei, es lädt nichts aus dem Netz nach und überträgt keine Daten.
+
+- **Mehrere Monitore:** jeder mit eigenem Becken, alle verbunden, oder nur der Hauptmonitor
+- **Licht:** wechselnde Szenen oder Tageslicht nach der Uhr
+- **Bildrate:** 20, 30 oder 60 Bilder je Sekunde
+
+Die Datei ist nicht signiert. Warnt Windows beim ersten Start, hilft „Weitere Informationen“ und „Trotzdem ausführen“. Zum Entfernen in Windows einen anderen Bildschirmschoner wählen und die Datei löschen. Einstellungen liegen unter `HKEY_CURRENT_USER\Software\ASCII-Aquarium`, Zwischenspeicher unter `%LocalAppData%\ASCII-Aquarium`.
+
+**Selbst bauen:** `dotnet build windows/ASCII-Aquarium.csproj -c Release` mit dem .NET SDK ab Version 8. Das Programm zeigt `schoner.html` in einer WebView2 von Microsoft, die zu Windows 11 gehört ([Lizenz der eingebetteten Bibliothek](windows/LIZENZ-WebView2.txt)).
+
+### Im Browser
+
 Die [Schoner-Seite](https://janoverwaul.github.io/ascii-aquarium/schoner.html) (`schoner.html`) zeigt nur das Becken, ohne Bedienung und Mauszeiger. Die Szenen wechseln in etwa 15 Minuten einmal durch. Ein Klick schaltet auf Vollbild.
 
 | Zusatz in der Adresse | Wirkung |
@@ -79,6 +95,7 @@ Die [Aufnahme-Seite](https://janoverwaul.github.io/ascii-aquarium/aufnahme.html)
 | `ui.js`, `style.css` | Bedienleisten, Tastatur, Dialoge |
 | `schoner.html`, `schoner.js` | Bildschirmschoner |
 | `verbund.js` | verbindet Becken in mehreren Fenstern |
+| `windows/` | Bildschirmschoner für Windows, C# mit WebView2 |
 | `aufnahme.html`, `aufnahme.js`, `mp4.js` | Videoaufnahme |
 
 Der Kern läuft auch ohne Bedienung auf jedem `<canvas>`:

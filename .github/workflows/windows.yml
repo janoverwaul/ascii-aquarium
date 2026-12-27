@@ -2,7 +2,8 @@ name: Windows-Bildschirmschoner
 
 on:
   push:
-    branches: [main, windows-schoner]
+    branches: [main]
+    tags: ['v*']
     paths: ['windows/**', '.github/workflows/windows.yml', '*.js', 'schoner.html', 'style.css']
   workflow_dispatch:
 
@@ -32,3 +33,24 @@ jobs:
         with:
           name: pruefung
           path: windows/pruefung
+
+  # Ein Tag wie v0.5.0 veröffentlicht die geprüfte Datei unter „Releases“
+  veroeffentlichen:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: bauen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: ASCII-Aquarium
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -q "VERSION = '${GITHUB_REF_NAME#v}'" core.js || { echo "::error::Tag und Version in core.js passen nicht zusammen"; exit 1; }
+          sha256sum ASCII-Aquarium.scr > ASCII-Aquarium.scr.sha256
+          sed "s/{{SHA}}/$(cut -d' ' -f1 ASCII-Aquarium.scr.sha256)/" windows/release.md > /tmp/text.md
+          gh release create "$GITHUB_REF_NAME" ASCII-Aquarium.scr ASCII-Aquarium.scr.sha256 --title "ASCII-Aquarium ${GITHUB_REF_NAME#v}" --notes-file /tmp/text.md

@@ -1,4 +1,4 @@
-// Eine WebView2 mit einem Aquarium. Alle Dateien kommen aus dem Programm, ins Netz geht nichts.
+// Eine WebView2 mit einem Aquarium. Alle Dateien kommen aus dem Programm, die Seite lädt nichts aus dem Netz.
 using System;
 using System.Drawing;
 using System.IO;
@@ -28,7 +28,10 @@ namespace AsciiAquarium
 		{
 			CoreWebView2Environment.SetLoaderDllFolderPath(Bausteine.Lader());
 			// Becken sollen weiterlaufen, auch wenn Windows ein Fenster für verdeckt hält
-			var o = new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding");
+			var o = new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --disable-background-networking")
+			{
+				IsCustomCrashReportingEnabled = true // Absturzberichte bleiben auf dem Rechner
+			};
 			return await CoreWebView2Environment.CreateAsync(null, Bausteine.Ordner(ordner), o);
 		}
 
@@ -47,6 +50,7 @@ namespace AsciiAquarium
 				CoreWebView2Settings s = w.Settings;
 				s.AreDefaultContextMenusEnabled = s.AreDevToolsEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = false;
 				s.AreBrowserAcceleratorKeysEnabled = s.AreDefaultScriptDialogsEnabled = s.IsSwipeNavigationEnabled = s.IsPinchZoomEnabled = false;
+				s.IsReputationCheckingRequired = false; // SmartScreen müsste sonst nachfragen, hier gibt es nur eigene Dateien
 
 				w.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
 				w.WebResourceRequested += (q, e) => e.Response = Antwort(env, e.Request.Uri);
