@@ -26,7 +26,7 @@ namespace AsciiAquarium
 			switch (wort.TrimStart('/', '-'))
 			{
 				case "s": Vollbild(); break;
-				case "p": if (long.TryParse(rest, out long fenster) && fenster != 0) Vorschau(new IntPtr(fenster)); break;
+				case "p": if (long.TryParse(rest, out long fenster) && fenster != 0) Klein(new IntPtr(fenster)); break;
 				default: Application.Run(new Einstellfenster()); break;
 			}
 			return 0;
@@ -36,11 +36,11 @@ namespace AsciiAquarium
 		static void Vollbild() { Application.Run(new Schoner(Einstellungen.Lesen())); }
 
 		[MethodImpl(MethodImplOptions.NoInlining)]
-		static void Vorschau(IntPtr eltern)
+		static void Klein(IntPtr eltern)
 		{
 			// Das Fenster von Windows gibt die Skalierung vor, sonst passt die Größe nicht
 			Win32.SetThreadDpiAwarenessContext(Win32.GetWindowDpiAwarenessContext(eltern));
-			Application.Run(new Vorschaufenster(eltern, Einstellungen.Lesen()));
+			Application.Run(new Vorschau(eltern, Einstellungen.Lesen()));
 		}
 	}
 }

@@ -110,35 +110,32 @@ namespace AsciiAquarium
 	}
 
 	/// <summary>Kleine Vorschau im Fenster „Bildschirmschonereinstellungen“</summary>
-	sealed class Vorschaufenster : Form
+	sealed class Vorschau : ApplicationContext
 	{
 		readonly IntPtr _eltern;
 		readonly Timer _wache = new Timer { Interval = 300 };
+		readonly Kind _kind;
+		readonly Becken _becken;
 
-		public Vorschaufenster(IntPtr eltern, Einstellungen e)
+		public Vorschau(IntPtr eltern, Einstellungen e)
 		{
 			_eltern = eltern;
-			FormBorderStyle = FormBorderStyle.None; AutoScaleMode = AutoScaleMode.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
 			Win32.GetClientRect(eltern, out Win32.Rechteck r);
-			Bounds = new Rectangle(0, 0, r.Rechts, r.Unten);
-			var b = new Becken(this);
+			_kind = new Kind(eltern) { Bounds = new Rectangle(0, 0, r.Rechts, r.Unten) };
+			_becken = new Becken(_kind);
+			_kind.CreateControl();
 			// Windows schließt nur sein eigenes Fenster, die Vorschau muss selbst merken, wann Schluss ist
-			_wache.Tick += (s, a) => { if (!Win32.IsWindow(_eltern)) Close(); };
+			_wache.Tick += (s, a) => { if (!Win32.IsWindow(_eltern)) { _wache.Stop(); _becken.Dispose(); _kind.Dispose(); ExitThread(); } };
 			_wache.Start();
-			Shown += (s, a) => { _ = b.Starten(Becken.Umgebung("Vorschau"), "licht=" + e.LichtWort + "&bilder=20", .4); };
-			FormClosed += (s, a) => b.Dispose();
+			_ = _becken.Starten(Becken.Umgebung("Vorschau"), "licht=" + e.LichtWort + "&bilder=20", .4);
 		}
 
-		protected override CreateParams CreateParams
+		/// <summary>liegt als Kind in einem Fenster eines fremden Programms</summary>
+		sealed class Kind : Control
 		{
-			get
-			{
-				CreateParams p = base.CreateParams;
-				p.Style = 0x40000000 | 0x10000000; // WS_CHILD | WS_VISIBLE
-				p.ExStyle = 0;
-				p.Parent = _eltern;
-				return p;
-			}
+			readonly IntPtr _eltern;
+			public Kind(IntPtr eltern) { _eltern = eltern; }
+			protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.Parent = _eltern; return p; } }
 		}
 	}
 }
