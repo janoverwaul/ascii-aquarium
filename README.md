@@ -45,7 +45,12 @@ Direkt im Browser unter [janoverwaul.github.io/ascii-aquarium](https://janoverwa
 
 ## Video aufnehmen
 
-`aufnahme.html` in Chrome oder Edge öffnen, Länge und Auflösung (bis 4K) wählen, starten. Die Vorführung wird Bild für Bild gerechnet und per WebCodecs direkt als MP4 gespeichert, möglichst mit dem Video-Encoder der Grafikkarte.
+Die [Aufnahme-Seite](https://janoverwaul.github.io/ascii-aquarium/aufnahme.html) (`aufnahme.html`) in Chrome oder Edge öffnen, Länge, Auflösung (bis 4K), Bildrate und Qualität wählen, starten. Die Vorführung wird Bild für Bild gerechnet und per WebCodecs direkt als MP4 gespeichert, möglichst mit dem Video-Encoder der Grafikkarte. Es wird nichts hochgeladen.
+
+- **Tempo:** Auf einer RTX 4070 Super entstehen in 4K rund 100 Bilder je Sekunde, das ist gut dreimal so schnell wie Echtzeit.
+- **Dateigröße in 4K mit 30 Bildern:** Qualität „hoch“ etwa 2,5 GB für 15 Minuten und 10 GB für eine Stunde, „normal“ etwa 6,4 GB für eine Stunde.
+- **Länge:** Bis 15 Minuten kommt jede Szene einmal. Längere Videos laufen in Runden von etwa 15 Minuten, die Fische schwimmen dabei jedes Mal anders.
+- Der Tab muss im Vordergrund bleiben, sonst bremst der Browser ihn aus.
 
 ## Aufbau
 
@@ -69,7 +74,15 @@ Der Kern läuft auch ohne Bedienung auf jedem `<canvas>`:
 </script>
 ```
 
+Alle Optionen mit Standardwerten und Grenzen stehen am Anfang von `core.js` (`STANDARD`, `GRENZEN`, `AUSWAHL`). `aq.setOptionen({ … })` ändert sie im laufenden Betrieb, `aq.destroy()` räumt auf.
+
+Für eigene Aufnahmen legt die Option `groesse: [1920, 1080, 2]` eine feste Bildgröße fest (Breite, Höhe, Pixel je Einheit, hier also 4K). `aq.bild(1 / 30)` rechnet genau ein Bild weiter und hält die eigene Zeitschleife an.
+
+### Erweitern
+
 Eine neue Fischart ist ein weiterer Eintrag in `arten.js`: Figur nach rechts, gleich lange Farbzeilen, Palette und ein paar Werte für Tempo, Tiefe und Verhalten.
+
+Eine neue Szene der Vorführung ist ein weiterer Eintrag in `SZENEN` in `vorfuehrung.js`: Name, Dauer, Blende und die Optionen, zu denen übergeblendet wird. Für Videos über 3 Minuten braucht sie zusätzlich Werte in `strecken()`.
 
 ### Eigenes Impressum
 
