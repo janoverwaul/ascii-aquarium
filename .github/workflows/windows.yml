@@ -53,4 +53,11 @@ jobs:
           grep -q "VERSION = '${GITHUB_REF_NAME#v}'" core.js || { echo "::error::Tag und Version in core.js passen nicht zusammen"; exit 1; }
           sha256sum ASCII-Aquarium.scr > ASCII-Aquarium.scr.sha256
           sed "s/{{SHA}}/$(cut -d' ' -f1 ASCII-Aquarium.scr.sha256)/" windows/release.md > /tmp/text.md
-          gh release create "$GITHUB_REF_NAME" ASCII-Aquarium.scr ASCII-Aquarium.scr.sha256 --title "ASCII-Aquarium ${GITHUB_REF_NAME#v}" --notes-file /tmp/text.md
+          # auf der Webseite angelegt? Dann nur ergänzen
+          titel="ASCII-Aquarium ${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" ASCII-Aquarium.scr ASCII-Aquarium.scr.sha256 --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$titel" --notes-file /tmp/text.md
+          else
+            gh release create "$GITHUB_REF_NAME" ASCII-Aquarium.scr ASCII-Aquarium.scr.sha256 --title "$titel" --notes-file /tmp/text.md
+          fi
