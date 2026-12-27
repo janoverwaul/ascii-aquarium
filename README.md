@@ -42,8 +42,23 @@ Direkt im Browser unter [janoverwaul.github.io/ascii-aquarium](https://janoverwa
 | `T` / `D` | Tag und Nacht / Lampe |
 | `C` | Modus wechseln |
 | `A` | Vorführung: Szenen wechseln von selbst |
+| `Y` | Bildschirmschoner öffnen, `Esc` führt zurück |
 | `P` / `M` | Pause / Bedienung ausblenden |
 | `H` | alle Kürzel |
+
+## Bildschirmschoner
+
+Die [Schoner-Seite](https://janoverwaul.github.io/ascii-aquarium/schoner.html) (`schoner.html`) zeigt nur das Becken, ohne Bedienung und Mauszeiger. Die Szenen wechseln in etwa 15 Minuten einmal durch. Ein Klick schaltet auf Vollbild.
+
+| Zusatz in der Adresse | Wirkung |
+|---|---|
+| `?becken=getrennt` | jedes Fenster ist ein eigenes Becken (Standard) |
+| `?becken=verbund` | die Fenster gehören zusammen, Fische schwimmen von einem ins andere |
+| `platz=0`, `platz=1` … | Reihenfolge im Verbund von links nach rechts, sonst zählt die Lage der Fenster |
+| `licht=uhr` | Tageslicht nach der Uhr statt wechselnder Szenen |
+| `bilder=30` | höchstens so viele Bilder je Sekunde |
+
+Mehrere Angaben verbindet `&`, zum Beispiel `schoner.html?becken=verbund&bilder=60`. Zum Ausprobieren zwei Fenster nebeneinander mit `?becken=verbund` öffnen, beide müssen sichtbar sein. Der Verbund braucht eine Webadresse, mit direkt geöffneten Dateien (`file://`) bleibt jedes Becken für sich.
 
 ## Video aufnehmen
 
@@ -62,6 +77,8 @@ Die [Aufnahme-Seite](https://janoverwaul.github.io/ascii-aquarium/aufnahme.html)
 | `arten.js` | Figuren und Eigenschaften der Tiere, Pflanzen und Gegenstände |
 | `vorfuehrung.js` | Szenen für den automatischen Wechsel |
 | `ui.js`, `style.css` | Bedienleisten, Tastatur, Dialoge |
+| `schoner.html`, `schoner.js` | Bildschirmschoner |
+| `verbund.js` | verbindet Becken in mehreren Fenstern |
 | `aufnahme.html`, `aufnahme.js`, `mp4.js` | Videoaufnahme |
 
 Der Kern läuft auch ohne Bedienung auf jedem `<canvas>`:

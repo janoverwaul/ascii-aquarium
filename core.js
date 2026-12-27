@@ -1,5 +1,5 @@
 /*!
- * core.js – Kern des ASCII-Aquariums, Version 0.4.0
+ * core.js – Kern des ASCII-Aquariums, Version 0.5.0
  * Simulation, Licht und Zeichnen auf einem Canvas, ohne Abhängigkeiten.
  *
  *   <script src="arten.js"></script>
@@ -15,13 +15,13 @@
 	'use strict';
 
 	const { FISCHE, PFLANZEN, DEKO, FREMDKOERPER } = global.AquariumArten;
-	const VERSION = '0.4.0';
+	const VERSION = '0.5.0';
 
 	const STANDARD = {
 		// Modus: 'unterhaltung' pflegt sich selbst, 'pflege' lebt, stirbt und veralgt
 		modus: 'unterhaltung', lebenstempo: 1, vermehrung: 1, raeuberhunger: 1, algen: 1,
 		// Allgemein
-		tempo: 1, besatz: 1, zeichen: 0, leuchten: .5, maxDpr: 1.75, groesse: null, raster: false, gefuehle: true,
+		tempo: 1, besatz: 1, zeichen: 0, leuchten: .5, maxDpr: 1.75, groesse: null, raster: false, gefuehle: true, versatz: 0,
 		// Umgebung
 		tagmodus: 'manuell', stunde: 15, lampe: true, lampeHell: 1, lampeX: .3, lampeBreite: .55, lampeFarbe: '#ffe2b0',
 		wasser: 'klar', truebung: .35, stroemung: .5, blasen: .5, bewuchs: .65, wachstum: 1, deko: .5,
@@ -35,7 +35,7 @@
 
 	const GRENZEN = {
 		lebenstempo: [.2, 5], vermehrung: [.2, 3], raeuberhunger: [.2, 3], algen: [0, 8],
-		tempo: [0, 3], besatz: [0, 2.5], zeichen: [0, 30], maxDpr: [1, 4], leuchten: [0, 1], stunde: [0, 24], lampeHell: [0, 2], lampeX: [0, 1],
+		tempo: [0, 3], besatz: [0, 2.5], zeichen: [0, 30], maxDpr: [1, 4], versatz: [0, 9999], leuchten: [0, 1], stunde: [0, 24], lampeHell: [0, 2], lampeX: [0, 1],
 		lampeBreite: [.15, 1.6], truebung: [0, 2], stroemung: [0, 2], blasen: [0, 2], bewuchs: [0, 1], wachstum: [0, 40], deko: [0, 1],
 		zusammenhalt: [0, 3], ausrichtung: [0, 3], abstand: [0, 3], scheu: [0, 2], neugier: [0, 2], revier: [0, 2], eingewoehnung: [5, 180]
 	};
@@ -52,6 +52,8 @@
 	// Schrift ohne Ligaturen – sonst würden Zeichenpaare wie "=>" verschmelzen
 	const SCHRIFT = 'Consolas, Menlo, "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace';
 	const RAMPE = '  ..,::;-=+*#';
+
+	const ZU = { links: false, rechts: false };
 
 	const kl = (v, a, b) => v < a ? a : v > b ? b : v;
 	const zf = (a, b) => a + Math.random() * (b - a);
@@ -71,6 +73,8 @@
 			this.o = Object.assign({}, STANDARD, { extra: {} });
 			this.t = 0;
 			this.pause = false;
+			// Verbindung zu Nachbarbecken, siehe verbund.js; ohne sie ist das Becken links und rechts zu
+			this.verbund = null;
 			this.fische = []; this.futter = []; this.blasen = []; this.wellen = []; this.zeichen = []; this.dinge = [];
 			this.plaetze = new Map();
 			this.pflanzen = []; this.dekos = [];
@@ -91,7 +95,7 @@
 		/* ---------- Optionen und Ereignisse ---------- */
 
 		setOptionen(neu) {
-			const alt = this.o.zeichen, altDpr = this.o.maxDpr + '|' + this.o.groesse, altModus = this.o.modus;
+			const alt = this.o.zeichen, altDpr = this.o.maxDpr + '|' + this.o.groesse, altModus = this.o.modus, altVersatz = this.o.versatz;
 			for (const [k, v] of Object.entries(neu || {})) {
 				if (!(k in STANDARD)) { this._warnen(k, `unbekannte Option "${k}"`); continue; }
 				let w = v;
@@ -114,6 +118,7 @@
 			if (this.cols) {
 				if (this.o.zeichen !== alt || this.o.maxDpr + '|' + this.o.groesse !== altDpr) this._groesse();
 				if (this.o.modus !== altModus) this._modusWechsel();
+				if (this.o.versatz !== altVersatz) { this.plaetze.clear(); this._sandboden(); this._bepflanzen(); }
 				if ('bewuchs' in neu || 'deko' in neu) this._bepflanzen();
 			}
 			this._melden('optionen', { optionen: this.getOptionen() });
@@ -170,8 +175,7 @@
 			this.dachNeu = new Float32Array(this.cols).fill(1e9);
 			this.oben = this.ch * 2.5;
 			this.sandH = Math.max(3, Math.round(this.rows * .07));
-			this.bodenZ = new Int16Array(this.cols);
-			for (let x = 0; x < this.cols; x++) this.bodenZ[x] = this.rows - this.sandH - Math.round(1.1 * Math.sin(x * .061 + 2) + .8 * Math.sin(x * .173));
+			this._sandboden();
 			this.unten = (this.rows - this.sandH) * this.ch;
 			const [glyph, farb, grund, schein] = this._bild;
 			glyph.width = this.canvas.width; glyph.height = this.canvas.height;
@@ -193,6 +197,13 @@
 			if (altH && this.pause) this._zeichnen();
 		}
 
+		/** Dünen; versatz verschiebt sie, damit nicht jedes Becken gleich aussieht */
+		_sandboden() {
+			const v = this.o.versatz * 37;
+			this.bodenZ = new Int16Array(this.cols);
+			for (let x = 0; x < this.cols; x++) this.bodenZ[x] = this.rows - this.sandH - Math.round(1.1 * Math.sin((x + v) * .061 + 2) + .8 * Math.sin((x + v) * .173));
+		}
+
 		_bodenY(x) { return this.bodenZ[kl(Math.floor(x / this.cw), 0, this.cols - 1)] * this.ch; }
 
 		/*
@@ -205,15 +216,15 @@
 			for (let i = 0; i * breite < this.cols + 4; i++) {
 				let p = this.plaetze.get(i);
 				if (!p) {
-					const w = hash(i, 3);
+					const j = i + this.o.versatz * 1000, w = hash(j, 3);
 					const art = w < .28 ? arten[0] : w < .45 ? arten[1] : w < .62 ? arten[2] : w < .78 ? arten[3] : arten[4];
-					const P = PFLANZEN[art], n = Math.round(P.triebe[0] + hash(i, 4) * (P.triebe[1] - P.triebe[0]));
-					p = { i, los: hash(i, 1), los2: hash(i, 2), art, triebe: [], x: i * breite + 1 + hash(i, 5) * 3, deko: Object.keys(DEKO)[Math.floor(hash(i, 6) * 4)] };
+					const P = PFLANZEN[art], n = Math.round(P.triebe[0] + hash(j, 4) * (P.triebe[1] - P.triebe[0]));
+					p = { i: j, los: hash(j, 1), los2: hash(j, 2), art, triebe: [], x: i * breite + 1 + hash(j, 5) * 3, deko: Object.keys(DEKO)[Math.floor(hash(j, 6) * 4)] };
 					for (let k = 0; k < n; k++) p.triebe.push({
-						dx: (k - (n - 1) / 2) * P.abstand + hash(i * 9 + k, 7) - .5,
-						max: P.hoehe[0] + hash(i * 9 + k, 8) * (P.hoehe[1] - P.hoehe[0]),
-						g: .45 + hash(i * 9 + k, 9) * .45, b: 0, bv: 0, ph: hash(i * 9 + k, 10) * 6,
-						w: 0, alter: hash(i * 9 + k, 11) * 170, leben: 130 + hash(i, 12) * 170
+						dx: (k - (n - 1) / 2) * P.abstand + hash(j * 9 + k, 7) - .5,
+						max: P.hoehe[0] + hash(j * 9 + k, 8) * (P.hoehe[1] - P.hoehe[0]),
+						g: .45 + hash(j * 9 + k, 9) * .45, b: 0, bv: 0, ph: hash(j * 9 + k, 10) * 6,
+						w: 0, alter: hash(j * 9 + k, 11) * 170, leben: 130 + hash(j, 12) * 170
 					});
 					this.plaetze.set(i, p);
 				}
@@ -272,7 +283,9 @@
 			const alle = this._sollAlle();
 			if (sofort && this.o.modus === 'pflege') this._modusWechsel();
 			for (const art in alle) {
-				const da = this.fische.filter(f => f.art === art && !f.geht), soll = alle[art];
+				const da = this.fische.filter(f => f.art === art && !f.geht);
+				// im Verbund zählt die Summe aller Becken, sonst würden Besucher wieder hinausgeworfen
+				const soll = this.verbund && !sofort ? da.length + this.verbund.ausgleich(art, alle[art] - da.length) : alle[art];
 				if (da.length < soll) {
 					for (let k = sofort ? soll - da.length : Math.min(3, soll - da.length); k--;) this._neu(art, sofort);
 				} else if (da.length > soll) {
@@ -286,7 +299,9 @@
 		}
 
 		_neu(art, drin, x, y) {
-			const a = FISCHE[art], links = Math.random() < .5;
+			const a = FISCHE[art], tor = this.verbund ? this.verbund.offen : ZU;
+			// Neue kommen möglichst von außen, nicht aus dem Nachbarbecken
+			const links = tor.links !== tor.rechts ? tor.rechts : Math.random() < .5;
 			const tief = a.band[0] + Math.random() * (a.band[1] - a.band[0]);
 			const f = {
 				art, a, pal: a.palette(), ph: zf(0, 6),
@@ -986,11 +1001,11 @@
 			}
 
 			/* Hinaus, wenn das Becken zu klein geworden ist */
-			const rand = hb + 14;
-			if (f.geht) { const s = f.x > W / 2 ? 1 : -1; zx = s * 2; eile = Math.max(eile, .8); }
+			const rand = hb + 14, tor = this.verbund && !a.revier ? this.verbund.offen : ZU;
+			if (f.geht) { const s = tor.links !== tor.rechts ? (tor.links ? 1 : -1) : f.x > W / 2 ? 1 : -1; zx = s * 2; eile = Math.max(eile, .8); }
 			else {
-				if (f.x < rand) { zx += (rand - f.x) / rand * 2.4; if (f.wx < 0) f.wx = -f.wx; }
-				if (f.x > W - rand) { zx -= (f.x - W + rand) / rand * 2.4; if (f.wx > 0) f.wx = -f.wx; }
+				if (f.x < rand && !tor.links) { zx += (rand - f.x) / rand * 2.4; if (f.wx < 0) f.wx = -f.wx; }
+				if (f.x > W - rand && !tor.rechts) { zx -= (f.x - W + rand) / rand * 2.4; if (f.wx > 0) f.wx = -f.wx; }
 			}
 
 			/* Geschwindigkeit */
@@ -1001,6 +1016,11 @@
 			f.vy += (zy * k * v * .8 - f.vy) * traeg;
 			if (a.qualle) { const p = Math.sin(this.t * 1.5 + f.ph); f.vy = (p > 0 ? -p * 20 : 7) + kl((f.wy - f.y) / 14, -12, 12); f.vx = f.wx * 5 + o.stroemung * 4; }
 			f.x += f.vx * dt; f.y += f.vy * dt;
+			// durch die offene Seite ins Nachbarbecken
+			if (!f.geht && !f.beute) {
+				if (tor.links && f.x < -hb - 6 && f.vx < 0) return this.verbund.hinueber(f, -1);
+				if (tor.rechts && f.x > W + hb + 6 && f.vx > 0) return this.verbund.hinueber(f, 1);
+			}
 			const dach = this.oben + hh + 3;
 			if (f.y < dach) { f.y = dach; f.vy = Math.max(0, f.vy); }
 			if (f.y > boden) { f.y = a.boden ? boden : Math.max(boden, f.y - 90 * dt); f.vy = Math.min(0, f.vy); }

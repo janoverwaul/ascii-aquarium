@@ -92,7 +92,7 @@
 				['regler', 'leuchten', 'Leuchten', .05, pz],
 				['schalter', 'raster', 'Fische im Raster'],
 				['schalter', 'gefuehle', 'Gefühle anzeigen'],
-				['knoepfe', [['Pause', () => aq.pausieren()], ['Vollbild', vollbild], ['Vorführung', () => vorfuehren()], ['Zurücksetzen', zuruecksetzen], ['Tastatur', () => $('hilfe').showModal()], ['Quellen', () => $('quellen').showModal()], ...(impressum() ? [['Impressum', () => $('impressum').showModal()]] : [])]]
+				['knoepfe', [['Pause', () => aq.pausieren()], ['Vollbild', vollbild], ['Vorführung', () => vorfuehren()], ['Bildschirmschoner', schoner], ['Zurücksetzen', zuruecksetzen], ['Tastatur', () => $('hilfe').showModal()], ['Quellen', () => $('quellen').showModal()], ...(impressum() ? [['Impressum', () => $('impressum').showModal()]] : [])]]
 			]
 		}
 	};
@@ -252,6 +252,7 @@
 		const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : Promise.reject();
 		Promise.resolve(p).catch(() => hinweis('Vollbild ist hier nicht erlaubt'));
 	}
+	function schoner() { schreiben(); location.href = 'schoner.html'; }
 	function zuruecksetzen() { aq.setOptionen(Object.assign({}, Aquarium.STANDARD, { extra: {} })); hinweis('Alles auf Anfang'); }
 	function tagNacht() { const nacht = aq.tag < .5; aq.setOptionen({ tagmodus: 'manuell', stunde: nacht ? 13 : 23 }); hinweis(nacht ? 'Tag' : 'Nacht'); }
 	function lampe() { aq.setOptionen({ lampe: !aq.o.lampe }); hinweis(aq.o.lampe ? 'Lampe an' : 'Lampe aus'); }
@@ -272,6 +273,7 @@
 			[['r'], 'Raubbarsch rein / raus', () => { if (aq.o.modus === 'pflege') return neuling('barsch'); aq.setOptionen({ raeuber: !aq.o.raeuber }); hinweis(aq.o.raeuber ? 'Raubbarsch kommt' : 'Raubbarsch geht'); }],
 			[['c'], 'Modus wechseln: Unterhaltung / Pflege', () => aq.setOptionen({ modus: aq.o.modus === 'pflege' ? 'unterhaltung' : 'pflege' })],
 			[['a'], 'Vorführung: Szenen wechseln von selbst', () => vorfuehren()],
+			[['y'], 'Bildschirmschoner öffnen, Esc führt zurück', schoner],
 			[['p'], 'Pause', () => { aq.pausieren(); hinweis(aq.pause ? 'Pause' : 'Weiter'); }]
 		]],
 		['Leisten', [

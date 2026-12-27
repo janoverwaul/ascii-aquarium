@@ -70,9 +70,9 @@
 			this._tick = this._tick.bind(this);
 		}
 
-		/** auf den Anfang setzen, ohne die eigene Schleife zu starten */
-		anfang() {
-			this.t = 0; this.nr = -1; this.zuletzt = {};
+		/** auf den Anfang oder eine Sekunde t setzen, ohne die eigene Schleife zu starten */
+		anfang(t = 0) {
+			this.t = t; this.sprung = t > 0; this.nr = -1; this.zuletzt = {};
 			this.stunde = this.aq.getOptionen().stunde;
 			return this;
 		}
@@ -82,8 +82,10 @@
 			let t = this.t % this.dauer, nr = 0;
 			while (t >= this.szenen[nr].dauer) t -= this.szenen[nr++].dauer;
 			const z = this.szenen[nr];
+			// beim Einstieg mitten in eine Szene nicht alles Verpasste auf einmal nachholen
+			let seit = this.vt;
 			if (nr !== this.nr) {
-				this.nr = nr; this.vt = -1;
+				this.nr = nr; this.vt = -1; seit = this.sprung ? t : -1; this.sprung = false;
 				this.von = a.getOptionen(); this.von.stunde = this.stunde % 24;
 				this.nach = Object.assign({}, GRUND, z.ein);
 				// die Uhr läuft immer vorwärts
@@ -108,7 +110,7 @@
 				neu.lampeFarbe = hex(f.map((v, i) => v + (g[i] - v) * q));
 				a.setOptionen(neu);
 			}
-			for (const [s, fn] of z.ereignisse || []) if (s > this.vt && s <= t) fn(a);
+			for (const [s, fn] of z.ereignisse || []) if (s > seit && s <= t) fn(a);
 			if (z.wischen) this._wischen(t, z.wischen);
 			this.vt = t;
 			this.t += dt;
