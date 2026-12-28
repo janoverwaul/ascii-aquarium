@@ -1,9 +1,10 @@
 /*!
- * core.js – Kern des ASCII-Aquariums, Version 0.5.0
+ * core.js – Kern des ASCII-Aquariums, Version 0.6.0
  * Simulation, Licht und Zeichnen auf einem Canvas, ohne Abhängigkeiten.
  *
  *   <script src="arten.js"></script>
  *   <script src="core.js"></script>
+ *   <script src="welten/suesswasser.js"></script>
  *   <script>
  *     const aq = new Aquarium(document.querySelector('canvas'), { besatz: 1 });
  *     aq.on('gefressen', e => console.log(e.art));
@@ -14,14 +15,16 @@
 (function (global) {
 	'use strict';
 
-	const { FISCHE, PFLANZEN, DEKO, FREMDKOERPER } = global.AquariumArten;
-	const VERSION = '0.5.0';
+	const { WELTEN, FISCHE, FREMDKOERPER } = global.AquariumArten;
+	const VERSION = '0.6.0';
 
 	const STANDARD = {
 		// Modus: 'unterhaltung' pflegt sich selbst, 'pflege' lebt, stirbt und veralgt
 		modus: 'unterhaltung', lebenstempo: 1, vermehrung: 1, raeuberhunger: 1, algen: 1,
 		// Allgemein
 		tempo: 1, besatz: 1, zeichen: 0, leuchten: .5, maxDpr: 1.75, groesse: null, raster: false, gefuehle: true, versatz: 0,
+		// Lebenswelt, siehe welten/
+		welt: 'suesswasser',
 		// Umgebung
 		tagmodus: 'manuell', stunde: 15, lampe: true, lampeHell: 1, lampeX: .3, lampeBreite: .55, lampeFarbe: '#ffe2b0',
 		wasser: 'klar', truebung: .35, stroemung: .5, blasen: .5, bewuchs: .65, wachstum: 1, deko: .5,
@@ -61,6 +64,79 @@
 	const sanft = (a, b, x) => { x = kl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 	const hexRgb = h => { const n = parseInt(String(h).slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 
+	/*
+	 * Wuchsformen fester Korallen. Jede liefert für eine Höhe n (Zeilen) und einen festen Zufall z(k)
+	 * die Zellen [dx, Zeile über Grund, Zeichen, Farbanteil 0–1, Auslenkung, Phase].
+	 */
+	const FORMEN = {
+		hirn(n, z) {
+			const l = [], rx = n * 1.75 + 1;
+			for (let y = 0; y < n; y++) {
+				const w = Math.max(1, Math.round(rx * Math.sqrt(1 - (y / n) ** 2)));
+				for (let x = -w; x <= w; x++) {
+					const v = Math.sin(x * .9 + Math.sin(y * 1.9 + z(1) * 6) * 1.7 + z(2) * 6), rand = Math.abs(x) === w;
+					l.push([x, y, rand ? (x < 0 ? '(' : ')') : y === n - 1 ? '~' : v > .45 ? '~' : v > -.2 ? 'S' : v > -.7 ? '(' : ')', (rand ? .3 : .45 + v * .4) * (.6 + .4 * y / n) + .1]);
+				}
+			}
+			return l;
+		},
+		geweih(n, z) {
+			const l = [], arme = 4 + Math.round(z(1) * 3);
+			for (let a = 0; a < arme; a++) {
+				const q = arme > 1 ? a / (arme - 1) * 2 - 1 : 0, h = Math.max(1, Math.round(n * (1 - Math.abs(q) * .35 - z(a + 20) * .25)));
+				let x = q * 1.5;
+				for (let y = 0; y < h; y++) {
+					const st = q * 1.5 * Math.max(.15, 1 - y / n) + (z(a * 9 + y + 40) - .5) * .5, neu = x + st;
+					l.push([x, y, y === h - 1 ? 'o' : st > .4 ? '/' : st < -.4 ? '\\' : '|', y === h - 1 ? 1.15 : .1 + .75 * y / n]);
+					// kurze Seitenzweige
+					if (y > 0 && y < h - 1 && z(a * 7 + y + 80) > .5) { const r = z(a * 5 + y + 90) > .5 ? 1 : -1; l.push([x + r, y, r > 0 ? '/' : '\\', .3 + .6 * y / n], [x + r * 2, y + 1, "'", 1]); }
+					x = neu;
+				}
+			}
+			return l;
+		},
+		faecher(n, z) {
+			const l = [[0, 0, '|', 0, 0], [0, 1, '|', 0, .05]], m = n - 1;
+			for (let y = 1; y < n; y++) {
+				const v = (y - 1) / Math.max(1, m), w = Math.round(m * 1.15 * Math.sqrt(Math.max(0, 1 - (v * 1.7 - .8) ** 2 / 1.0)));
+				for (let x = -w; x <= w; x++) {
+					const rand = Math.abs(x) === w || y === n - 1, ast = Math.atan2(x / 2, y) * 11 + z(1) * 6, rippe = Math.abs(Math.sin(ast)) < .4;
+					if (!rand && !rippe && z(x * 13 + y * 57) > .6) continue;
+					l.push([x, y, rippe ? (x > y * .3 ? '/' : x < -y * .3 ? '\\' : '|') : rand ? '*' : ':', (rippe ? .15 : .45) + .55 * v, y / n]);
+				}
+			}
+			return l;
+		},
+		tisch(n, z) {
+			const l = [], w = Math.round(n * 1.9) + 2;
+			for (let y = 0; y < n - 1; y++) { const k = y === n - 2 ? 2 : 1; for (let x = -k; x <= k; x++) l.push([x, y, x < 0 ? '\\' : x > 0 ? '/' : '|', .05 + .3 * y / n]); }
+			for (let x = -w; x <= w; x++) {
+				const rand = Math.abs(x) === w;
+				l.push([x, n - 1, rand ? (x < 0 ? '\\' : '/') : "#%#&"[Math.floor(z(x + 60) * 4)], .4 + .25 * z(x + 90)]);
+				if (!rand) l.push([x, n, ",.'^*"[Math.floor(z(x + 160) * 5)], 1]);
+			}
+			return l;
+		},
+		roehre(n, z) {
+			const l = [], m = 3 + Math.round(z(1) * 2);
+			for (let k = 0; k < m; k++) {
+				const mitte = (k - (m - 1) / 2) * 4 + Math.round(z(k + 9) - .5), h = Math.max(1, Math.round(n * (.5 + .5 * z(k + 3))));
+				for (let y = 0; y < h; y++) l.push([mitte - 1, y, '|', .25 + .4 * y / n], [mitte, y, z(k * 11 + y) > .5 ? ':' : '.', .05 + .2 * y / n], [mitte + 1, y, '|', .4 + .5 * y / n]);
+				l.push([mitte - 1, h, '(', 1], [mitte, h, '_', .9], [mitte + 1, h, ')', 1]);
+			}
+			return l;
+		},
+		anemone(n, z) {
+			const l = [], m = 11;
+			for (let x = -4; x <= 4; x++) l.push([x, 0, Math.abs(x) === 4 ? (x < 0 ? '(' : ')') : '#', .05]);
+			for (let k = 0; k < m; k++) {
+				const q = k / (m - 1) * 2 - 1, h = Math.max(1, Math.round(n * (1 - q * q * .45)));
+				for (let y = 1; y <= h; y++) l.push([q * (4 + y * .9), y, y === h ? 'o' : q > .45 ? '/' : q < -.45 ? '\\' : (y + k) % 2 ? '(' : ')', y === h ? 1.15 : .25 + .5 * y / h, 1.5 * y / n, k * .8 + z(k) * 1.5]);
+			}
+			return l;
+		}
+	};
+
 	class Aquarium {
 		constructor(canvas, optionen = {}) {
 			if (!canvas || !canvas.getContext) throw new Error('[Aquarium] Es wird ein <canvas> gebraucht.');
@@ -70,13 +146,17 @@
 			this.ctx = canvas.getContext('2d', { alpha: false });
 			this._hoerer = {};
 			this._gewarnt = {};
+			if (!Object.keys(WELTEN).length) throw new Error('[Aquarium] Es fehlt eine Lebenswelt, z. B. <script src="welten/suesswasser.js">.');
 			this.o = Object.assign({}, STANDARD, { extra: {} });
+			if (!WELTEN[this.o.welt]) this.o.welt = Object.keys(WELTEN)[0];
+			this.welt = WELTEN[this.o.welt];
 			this.t = 0;
 			this.pause = false;
 			// Verbindung zu Nachbarbecken, siehe verbund.js; ohne sie ist das Becken links und rechts zu
 			this.verbund = null;
-			this.fische = []; this.futter = []; this.blasen = []; this.wellen = []; this.zeichen = []; this.dinge = [];
-			this.plaetze = new Map();
+			this.fische = []; this.futter = []; this.blasen = []; this.wellen = []; this.zeichen = []; this.dinge = []; this.gaeste = [];
+			// bepflanzt = Welt, die gerade im Sand steht; bau = 0 (eingezogen) bis 1 (steht)
+			this.bepflanzt = null; this.bau = 1; this._beete = {};
 			this.pflanzen = []; this.dekos = [];
 			this.zeiger = { x: 0, y: 0, da: false, gedrueckt: false, tempo: 0, ruhe: 0 };
 			this._wellenNr = 0;
@@ -95,11 +175,13 @@
 		/* ---------- Optionen und Ereignisse ---------- */
 
 		setOptionen(neu) {
-			const alt = this.o.zeichen, altDpr = this.o.maxDpr + '|' + this.o.groesse, altModus = this.o.modus, altVersatz = this.o.versatz;
+			const alt = this.o.zeichen, altDpr = this.o.maxDpr + '|' + this.o.groesse, altModus = this.o.modus, altVersatz = this.o.versatz, altWelt = this.o.welt;
 			for (const [k, v] of Object.entries(neu || {})) {
 				if (!(k in STANDARD)) { this._warnen(k, `unbekannte Option "${k}"`); continue; }
 				let w = v;
-				if (GRENZEN[k]) {
+				if (k === 'welt') {
+					if (!WELTEN[v]) { this._warnen('welt' + v, `Lebenswelt "${v}" gibt es nicht`); continue; }
+				} else if (GRENZEN[k]) {
 					if (!Number.isFinite(+v)) { this._warnen(k, `"${k}" braucht eine Zahl`); w = STANDARD[k]; }
 					w = kl(+w, ...GRENZEN[k]);
 				} else if (AUSWAHL[k]) {
@@ -115,10 +197,15 @@
 				} else w = !!v;
 				this.o[k] = w;
 			}
+			if (this.o.welt !== altWelt) {
+				this.welt = WELTEN[this.o.welt];
+				if (!('wasser' in neu)) this.o.wasser = this.welt.wasser;
+				if (this.cols) this._weltWechsel();
+			}
 			if (this.cols) {
 				if (this.o.zeichen !== alt || this.o.maxDpr + '|' + this.o.groesse !== altDpr) this._groesse();
 				if (this.o.modus !== altModus) this._modusWechsel();
-				if (this.o.versatz !== altVersatz) { this.plaetze.clear(); this._sandboden(); this._bepflanzen(); }
+				if (this.o.versatz !== altVersatz) { this._beete = {}; this._sandboden(); this._bepflanzen(); }
 				if ('bewuchs' in neu || 'deko' in neu) this._bepflanzen();
 			}
 			this._melden('optionen', { optionen: this.getOptionen() });
@@ -197,11 +284,27 @@
 			if (altH && this.pause) this._zeichnen();
 		}
 
+		/** Lebenswelt gewechselt: die alten Tiere ziehen aus, Pflanzen und Boden folgen in _umziehen() */
+		_weltWechsel() {
+			for (const f of this.fische) { f.geht = f.eilig = true; f.beute = f.kunde = null; f.gejagt = 0; }
+			// eine Weile darf jedes Becken selbst auffüllen, auch im Verbund
+			this._einzug = this.t + 12;
+			if (this.pop) { this.pop.u = 1.2; this.pop.v = .65; this.verlauf = []; this._umbau = true; }
+			this._melden('welt', { welt: this.o.welt, name: this.welt.name });
+		}
+
+		_umziehen(dt) {
+			const fertig = this.bepflanzt === this.welt;
+			this.bau = kl(this.bau + (fertig ? dt / 4 : -dt / 2), 0, 1);
+			if (!fertig && !this.bau) { this._sandboden(); this._bepflanzen(); }
+		}
+
 		/** Dünen; versatz verschiebt sie, damit nicht jedes Becken gleich aussieht */
 		_sandboden() {
-			const v = this.o.versatz * 37;
+			const v = this.o.versatz * 37, h = this.welt.huegel;
+			this.bepflanzt = this.welt;
 			this.bodenZ = new Int16Array(this.cols);
-			for (let x = 0; x < this.cols; x++) this.bodenZ[x] = this.rows - this.sandH - Math.round(1.1 * Math.sin((x + v) * .061 + 2) + .8 * Math.sin((x + v) * .173));
+			for (let x = 0; x < this.cols; x++) this.bodenZ[x] = this.rows - this.sandH - Math.round(h * (1.1 * Math.sin((x + v) * .061 + 2) + .8 * Math.sin((x + v) * .173)));
 		}
 
 		_bodenY(x) { return this.bodenZ[kl(Math.floor(x / this.cw), 0, this.cols - 1)] * this.ch; }
@@ -212,29 +315,33 @@
 		 */
 		_bepflanzen() {
 			this.pflanzen = []; this.dekos = [];
-			const breite = 6, arten = Object.keys(PFLANZEN);
+			const welt = this.bepflanzt, breite = welt.breite, arten = Object.entries(welt.pflanzen), dekos = Object.values(welt.deko);
+			const plaetze = this._beete[welt.id] = this._beete[welt.id] || new Map();
 			for (let i = 0; i * breite < this.cols + 4; i++) {
-				let p = this.plaetze.get(i);
+				let p = plaetze.get(i);
 				if (!p) {
-					const j = i + this.o.versatz * 1000, w = hash(j, 3);
-					const art = w < .28 ? arten[0] : w < .45 ? arten[1] : w < .62 ? arten[2] : w < .78 ? arten[3] : arten[4];
-					const P = PFLANZEN[art], n = Math.round(P.triebe[0] + hash(j, 4) * (P.triebe[1] - P.triebe[0]));
-					p = { i: j, los: hash(j, 1), los2: hash(j, 2), art, triebe: [], x: i * breite + 1 + hash(j, 5) * 3, deko: Object.keys(DEKO)[Math.floor(hash(j, 6) * 4)] };
+					const j = i + this.o.versatz * 1000;
+					let w = hash(j, 3), nr = 0;
+					while (nr < arten.length - 1 && w >= arten[nr][1].haeufig) w -= arten[nr++][1].haeufig;
+					const [art, P] = arten[nr], n = Math.round(P.triebe[0] + hash(j, 4) * (P.triebe[1] - P.triebe[0]));
+					p = { i: j, los: hash(j, 1), los2: hash(j, 2), art, P, farben: P.varianten ? P.varianten[Math.floor(hash(j, 14) * P.varianten.length)] : P.farben, triebe: [], x: i * breite + 1 + hash(j, 5) * breite / 2, D: dekos[Math.floor(hash(j, 6) * dekos.length)] };
 					for (let k = 0; k < n; k++) p.triebe.push({
 						dx: (k - (n - 1) / 2) * P.abstand + hash(j * 9 + k, 7) - .5,
 						max: P.hoehe[0] + hash(j * 9 + k, 8) * (P.hoehe[1] - P.hoehe[0]),
 						g: .45 + hash(j * 9 + k, 9) * .45, b: 0, bv: 0, ph: hash(j * 9 + k, 10) * 6,
 						w: 0, alter: hash(j * 9 + k, 11) * 170, leben: 130 + hash(j, 12) * 170
 					});
-					this.plaetze.set(i, p);
+					plaetze.set(i, p);
 				}
-				if (p.los < this.o.bewuchs) this.pflanzen.push(p);
-				if (i % 4 === 2 && p.los2 < this.o.deko) this.dekos.push(p);
+				const deko = i % 4 === 2 && p.los2 < this.o.deko;
+				if (deko) this.dekos.push(p);
+				// vor einer Höhle wächst nichts
+				if (p.los < this.o.bewuchs * welt.dicht && !(deko && p.D.hoehle)) this.pflanzen.push(p);
 			}
 		}
 
 		zurueckschneiden() {
-			for (const p of this.plaetze.values()) for (const s of p.triebe) s.g = Math.min(s.g, .3);
+			for (const p of this.pflanzen) if (!p.P.koralle) for (const s of p.triebe) s.g = Math.min(s.g, .3);
 			return this;
 		}
 
@@ -242,8 +349,12 @@
 
 		_grund(art) {
 			const a = FISCHE[art], o = this.o;
+			if (a.gast) return 0;
+			// wer eine Höhle oder eine Pflanze zum Wohnen braucht, kommt nur, wenn es sie gibt
+			if (a.hoehle) return Math.min(a.max, this.dekos.filter(p => p.D.hoehle && p.x < this.cols - 6).length);
+			const heime = a.wohnt ? this.pflanzen.filter(p => p.art === a.wohnt && p.x < this.cols).length * 3 : 99;
 			return a.raeuber ? (o.raeuber ? 1 : 0) : o.besatz === 0 ? 0 : a.dichte
-				? kl(Math.round(this.cols * this.rows / 1000 * a.dichte * o.besatz), a.min, Math.round(a.max * Math.max(1, o.besatz))) : a.min;
+				? Math.min(heime, kl(Math.round(this.cols * this.rows / 1000 * a.dichte * o.besatz), a.min, Math.round(a.max * Math.max(1, o.besatz)))) : a.min;
 		}
 
 		/*
@@ -254,21 +365,22 @@
 		_sollAlle() {
 			const o = this.o, soll = {}, grund = {}, platz = a => FISCHE[a].fig.b * FISCHE[a].fig.h, pflege = o.modus === 'pflege';
 			let belegt = 0;
-			for (const art in FISCHE) {
+			for (const art in this.welt.tiere) {
 				const a = FISCHE[art];
+				if (a.gast) continue;
 				if (pflege && (a.beute || a.raeuber)) continue;
 				grund[art] = this._grund(art);
 				soll[art] = Math.max(0, grund[art] + (o.extra[art] || 0));
-				if (!a.scheibe && !a.raeuber) belegt += soll[art] * platz(art);
+				if (!a.scheibe && !a.raeuber && !a.hoehle) belegt += soll[art] * platz(art);
 			}
-			const erlaubt = this.cols * this.rows * (pflege ? .032 : .05);
+			const erlaubt = this.cols * this.rows * this.welt.fuelle * (pflege ? .64 : 1);
 			while (belegt > erlaubt) {
 				let wer = null, w = 0;
 				for (const art in soll) {
 					const a = FISCHE[art];
-					if (!soll[art] || a.scheibe || a.raeuber) continue;
+					if (!soll[art] || a.scheibe || a.raeuber || a.hoehle) continue;
 					const ueber = soll[art] - Math.min(grund[art], a.min * 2);
-					const p = ueber > 0 ? 1e4 + ueber * platz(art) : art === 'neon' ? soll[art] : soll[art] * platz(art);
+					const p = ueber > 0 ? 1e4 + ueber * platz(art) : a.schwarm === 1 ? soll[art] : soll[art] * platz(art);
 					if (p > w) { w = p; wer = art; }
 				}
 				if (!wer) break;
@@ -285,7 +397,7 @@
 			for (const art in alle) {
 				const da = this.fische.filter(f => f.art === art && !f.geht);
 				// im Verbund zählt die Summe aller Becken, sonst würden Besucher wieder hinausgeworfen
-				const soll = this.verbund && !sofort ? da.length + this.verbund.ausgleich(art, alle[art] - da.length) : alle[art];
+				const soll = this.verbund && !sofort && !(this.t < this._einzug) ? da.length + this.verbund.ausgleich(art, alle[art] - da.length) : alle[art];
 				if (da.length < soll) {
 					for (let k = sofort ? soll - da.length : Math.min(3, soll - da.length); k--;) this._neu(art, sofort);
 				} else if (da.length > soll) {
@@ -303,24 +415,28 @@
 			// Neue kommen möglichst von außen, nicht aus dem Nachbarbecken
 			const links = tor.links !== tor.rechts ? tor.rechts : Math.random() < .5;
 			const tief = a.band[0] + Math.random() * (a.band[1] - a.band[0]);
+			const aussen = Math.max(60, a.fig.b * this.cw * .55 + 20);
 			const f = {
 				art, a, pal: a.palette(), ph: zf(0, 6),
-				x: x ?? (drin ? zf(.08, .92) * this.W : links ? -60 : this.W + 60),
+				x: x ?? (drin ? zf(.08, .92) * this.W : links ? -aussen : this.W + aussen),
 				y: y ?? this.oben + tief * (this.unten - this.oben) * .95,
 				vx: 0, vy: 0, wT: 0, wx: links ? 1 : -1, wy: 0, dreh: links ? 1 : -1, seite: links ? 1 : -1,
 				z: a.klein ? zf(.85, 1.15) : zf(.95, 1.15), hunger: zf(0, .5), angst: 0, vertrauen: .3, fremd: 0, puff: 0, satt: 0, welle: 0,
 				eigen: zf(.75, 1.25), seit: this.t, gross: 1
 			};
 			f.gz = f.z; f.wy = f.y; f.wT = zf(1, 5); f.vx = f.wx * a.tempo * .6;
-			if (art === 'kampffisch') f.heim = { x: zf(.55, .85) * this.W, t: .4 };
+			if (a.revier) f.heim = { x: zf(.55, .85) * this.W, t: .4 };
 			this.fische.push(f);
 			this.fische.sort((p, q) => p.z - q.z);
 			return f;
 		}
 
 		/** Neuankömmling: kommt oben ins Becken, ist erst blass und muss sich eingewöhnen */
-		einsetzen(art = 'neon', x = this.W * zf(.3, .7)) {
+		einsetzen(art = Object.keys(this.welt.tiere)[0], x = this.W * zf(.3, .7)) {
 			if (!FISCHE[art]) { this._warnen('art', `Fischart "${art}" gibt es nicht`); return null; }
+			if (!this.welt.tiere[art]) { this._warnen('welt-' + art, `"${art}" lebt nicht in "${this.welt.name}"`); return null; }
+			if (FISCHE[art].gast) return this.gast(art);
+			if (FISCHE[art].hoehle) return null;
 			const lv = this.o.modus === 'pflege' && (FISCHE[art].beute || FISCHE[art].raeuber);
 			if (FISCHE[art].raeuber && !lv) { this.setOptionen({ raeuber: true }); return null; }
 			if (!lv) this.o.extra[art] = Math.min(40, (this.o.extra[art] || 0) + 1);
@@ -332,6 +448,56 @@
 			this._melden('eingesetzt', { art });
 			this._melden('optionen', { optionen: this.getOptionen() });
 			return f;
+		}
+
+		/* ---------- Gäste im Hintergrund ---------- */
+
+		/** lässt einen seltenen Gast hinten vorbeiziehen; ohne Angabe irgendeinen dieser Welt */
+		gast(art, seite = 0, tief) {
+			const alle = Object.keys(this.welt.tiere).filter(k => FISCHE[k].gast);
+			art = art || alle[Math.random() * alle.length | 0];
+			if (!alle.includes(art) || this.gaeste.length) return null;
+			const a = FISCHE[art], fig = this.cols < a.ab && a.figKlein || a.fig;
+			// im Verbund startet er ganz links und zieht durch alle Becken
+			const vb = this.verbund;
+			if (!seite && vb && vb.links) return null;
+			const r = seite || (vb && vb.rechts || Math.random() < .5 ? 1 : -1), halb = fig.b * this.cw / 2;
+			const g = { art, a, fig, pal: a.palette(), r, x: r > 0 ? -halb : this.W + halb, tief: tief ?? zf(...a.band), ph: zf(0, 6), da: 1 };
+			this.gaeste.push(g);
+			this._melden('gast', { art, name: a.name });
+			return g;
+		}
+
+		_gaeste(dt) {
+			this._gT = (this._gT ?? zf(50, 140)) - dt;
+			if (this._gT < 0) { this._gT = zf(150, 420); this.gast(); }
+			for (const g of this.gaeste) {
+				const halb = g.fig.b * this.cw / 2;
+				g.x += g.r * g.a.tempo * dt;
+				// andere Welt: er löst sich im Dunst auf
+				if (g.a.welt !== this.o.welt) g.da -= dt / 2;
+				const nase = g.x + g.r * halb;
+				if (!g.weiter && this.verbund && (g.r > 0 ? nase > this.W : nase < 0)) { g.weiter = true; this.verbund.gastWeiter(g); }
+				if (g.da <= 0 || (g.r > 0 ? g.x - halb > this.W : g.x + halb < 0)) g.weg = true;
+			}
+			this.gaeste = this.gaeste.filter(g => !g.weg);
+		}
+
+		/** nur der Umriss, durchsichtig, hinter Wasser und Pflanzen; frei zwischen den Zellen, damit er ruhig gleitet */
+		_gastMalen(g) {
+			const { cw, ch, t, ctx } = this, fig = g.fig, z = g.r > 0 ? fig.rechts : fig.links;
+			const oben = this.oben + ch * 1.5, platz = Math.max(0, this.unten - oben - fig.h * ch);
+			const x0 = g.x - fig.b * cw / 2, y0 = oben + platz * g.tief + Math.sin(t * .35 + g.ph) * ch * .8;
+			this._schrift(1);
+			ctx.globalAlpha = kl(g.da, 0, 1);
+			for (let x = 0; x < fig.b; x++) {
+				const px = x0 + (x + .5) * cw;
+				if (px < -cw || px > this.W + cw) continue;
+				// der Rumpf bleibt ruhig, nur zum Schwanz hin schlägt er weich auf und ab
+				const hinten = Math.max(0, (g.r > 0 ? 1 - (x + .5) / fig.b : (x + .5) / fig.b) - .4) / .6, hub = Math.sin(t * 1.1 + g.ph - hinten * .8) * ch * 1.5 * hinten * hinten;
+				for (let y = 0; y < fig.h; y++) if (z[y][x] !== ' ') { const py = y0 + (y + .5) * ch + hub; this._glyph(z[y][x], px, py, g.pal.a, this._lichtBei(px, py), .3); }
+			}
+			ctx.globalAlpha = 1;
 		}
 
 		/* ---------- Eingriffe ---------- */
@@ -480,6 +646,7 @@
 			const z = WASSER[this.o.wasser], q = this.pal ? 1 - Math.exp(-dt * 1.1) : 1;
 			if (!this.pal) this.pal = { oben: [...z.oben], unten: [...z.unten], sand: [...z.sand], mono: 0 };
 			for (const k of ['oben', 'unten', 'sand']) for (let i = 0; i < 3; i++) this.pal[k][i] += (z[k][i] - this.pal[k][i]) * q;
+			this.truebe = this.truebe === undefined ? this.welt.truebe : this.truebe + (this.welt.truebe - this.truebe) * q;
 			this.pal.mono += ((z.mono ? 1 : 0) - this.pal.mono) * q;
 			if (this.pal.mono < .004) this.pal.mono = 0;
 		}
@@ -487,7 +654,7 @@
 		_licht() {
 			const { cols, rows, L, strahl, o, tag, t, cw, ch, dach } = this;
 			const daemmer = 4 * tag * (1 - tag), lp = this.lampeAn * o.lampeHell, lf = hexRgb(o.lampeFarbe).map(v => v / 255);
-			const lx = o.lampeX * this.W, tr = o.truebung, str = .3 + o.stroemung;
+			const lx = o.lampeX * this.W, tr = o.truebung * this.truebe, str = .3 + o.stroemung;
 			const tr0 = 1, tg0 = 1 - daemmer * .22, tb0 = 1 - daemmer * .45;
 			let i = 0, j = 0;
 			for (let y = 0; y < rows; y++) {
@@ -510,7 +677,8 @@
 					strahl[i] = st * (tag * dk * 1.1 + lp * lk * kegel) * schatten + kegel * lp * lk * .13;
 				}
 			}
-			// Leuchtende Tiere und Druckwellen
+			// Leuchtende Tiere, nachts schimmernde Korallen, Druckwellen
+			if (this.dunkel > .3) for (const p of this.pflanzen) if (p.P.glut) this._punktlicht(p.x * cw, this._bodenY(p.x * cw) - ch * 2.5, 62, p.farben[1], (this.dunkel - .3) * p.P.glut * this.bau);
 			for (const f of this.fische) if (f.a.leuchtet) this._punktlicht(f.x, f.y, 95, f.a.leuchtet, .1 + this.dunkel * .75);
 			for (const w of this.wellen) this._ring(w);
 		}
@@ -556,12 +724,16 @@
 			for (const w of this.wellen) w.r += dt * 620;
 			this.wellen = this.wellen.filter(w => w.r < 260 + 420 * w.s);
 
+			this._umziehen(dt);
+			this._gaeste(dt);
 			const pflege = o.modus === 'pflege';
 			if (pflege) this._population(dt);
 			this._algen(dt);
 			for (const f of this.fische) f.zuschauer = 0;
-			for (const f of this.fische) f.tot ? this._treiben(f, dt) : f.a.scheibe ? this._scheibentier(f, dt) : this._fisch(f, dt);
-			this.fische = this.fische.filter(f => !f.weg && !(f.geht && (f.x < -70 || f.x > this.W + 70)));
+			for (const f of this.fische) f.tot ? this._treiben(f, dt) : f.a.scheibe ? this._scheibentier(f, dt) : f.a.hoehle ? this._hoehlentier(f, dt) : this._fisch(f, dt);
+			// was nicht schwimmen kann, verblasst beim Wechsel der Welt; Quallen auch sonst
+			for (const f of this.fische) if (f.geht && !f.tot && (f.a.qualle || f.eilig && (f.a.scheibe || f.a.boden || f.a.wohnt))) { f.klar = (f.klar ?? 1) - dt / 1.8; if (f.klar <= 0) f.weg = true; }
+			this.fische = this.fische.filter(f => { const r = Math.max(70, f.a.fig.b * this.cw * .5 + 15); return !f.weg && !(f.geht && (f.x < -r || f.x > this.W + r)); });
 
 			// Futter
 			for (const p of this.futter) {
@@ -604,13 +776,14 @@
 		_wuchs(p, s, hell, dt, pflege) {
 			const o = this.o, plus = dt * .0016 * o.wachstum * Math.min(1.2, hell * 1.6);
 			if (pflege) {
-				const lt = dt * o.lebenstempo;
+				const lt = dt * o.lebenstempo, koralle = p.P.koralle;
 				s.schnitt = 0;
 				s.alter += lt * (hell < .16 ? 1.8 : 1);
 				if (s.alter < s.leben) { s.w = Math.max(0, s.w - lt * .03); s.g = Math.min(1, s.g + plus * 5 * o.lebenstempo * (1 - this.algenAnteil * .6)); return; }
 				s.w = Math.min(1, s.w + lt / 45);
-				s.g -= lt * .011 * s.w;
-				if (Math.random() < lt * .05 * s.w) this._symbol(p.x * this.cw + zf(-10, 10), this.unten - s.g * s.max * (this.unten - this.oben) * Math.random(), ',', [150, 115, 60], 2);
+				// Korallen bleichen aus, bröckeln langsamer und werfen kein Laub ab
+				s.g -= lt * (koralle ? .007 : .011) * s.w;
+				if (!koralle && Math.random() < lt * .05 * s.w) this._symbol(p.x * this.cw + zf(-10, 10), this.unten - s.g * s.max * (this.unten - this.oben) * Math.random(), ',', [150, 115, 60], 2);
 				if (s.g < .06) { s.g = .05; s.w = 0; s.alter = 0; s.leben = zf(130, 300); }
 				return;
 			}
@@ -622,7 +795,7 @@
 				return;
 			}
 			s.g = Math.min(1, s.g + plus * .5);
-			if (s.g > .97) { s.alter += dt; if (s.alter > s.leben) for (const k of p.triebe) k.schnitt = zf(.35, .55); }
+			if (s.g > .97 && !p.P.koralle) { s.alter += dt; if (s.alter > s.leben) for (const k of p.triebe) k.schnitt = zf(.35, .55); }
 		}
 
 		/* ---------- Pflegemodus: Räuber und Beute ---------- */
@@ -634,17 +807,25 @@
 			if (pflege) {
 				this.pop = { u: 1.35, v: .65 };
 				this._masse();
-				if (!this.fische.some(f => f.a.beute)) for (let k = Math.round(this.pop.u * this.pop.xs); k--;) this._neu(k % 4 ? 'neon' : 'guppy', true);
+				if (!this.fische.some(f => f.a.beute)) for (let k = Math.round(this.pop.u * this.pop.xs); k--;) this._neu(this._beuteart(), true);
 				const da = this.fische.filter(f => f.a.beute && !f.geht).length;
 				this.pop.u = kl(da / this.pop.xs, .6, 1.7);
 			} else this.pop = null;
 			this._melden('modus', { modus: this.o.modus });
 		}
 
+		/** zufällige Beuteart dieser Welt nach ihrem Anteil */
+		_beuteart() {
+			const l = Object.keys(this.welt.tiere).filter(k => FISCHE[k].beute);
+			let w = Math.random() * l.reduce((s, k) => s + FISCHE[k].beute, 0);
+			return l.find(k => (w -= FISCHE[k].beute) < 0) || l[0];
+		}
+		_raeuberart() { return Object.keys(this.welt.tiere).find(k => FISCHE[k].raeuber); }
+
 		/** Gleichgewicht für diese Beckengröße: xs Beutefische, ys Räuber */
 		_masse() {
 			let xs = 0;
-			for (const art in FISCHE) if (FISCHE[art].beute) xs += this._grund(art);
+			for (const art in this.welt.tiere) if (FISCHE[art].beute) xs += this._grund(art);
 			this.pop.xs = Math.max(5, xs * .85);
 			this.pop.ys = kl(this.cols * this.rows / 4500, 1.2, 3);
 		}
@@ -681,15 +862,15 @@
 			if (this._umbau) {
 				// Fenster oder Modus geändert: Ausgleich über den Beckenrand statt über die Jagd
 				for (; d < 0; d++) beute.pop().geht = true;
-				for (; d > 0; d--) this._neu(Math.random() < .75 ? 'neon' : 'guppy', false);
+				for (; d > 0; d--) this._neu(this._beuteart(), false);
 				this._umbau = false;
 			} else if (d > 0) {
 				// feste Mischung, damit keine Beuteart ganz verschwindet; fehlt sie, wandert sie zu
-				const art = Math.random() < .28 ? 'guppy' : 'neon', eltern = beute.filter(f => f.art === art && f.gross >= 1 && f.angst < .3);
+				const art = this._beuteart(), eltern = beute.filter(f => f.art === art && f.gross >= 1 && f.angst < .3);
 				const m = eltern[Math.random() * eltern.length | 0];
 				if (m) {
 					const f = this._neu(m.art, true, m.x, m.y + 8);
-					f.gross = 0; f.pal = m.art === 'guppy' && Math.random() < .3 ? f.pal : m.pal;
+					f.gross = 0; f.pal = Math.random() < .1 ? f.pal : m.pal;
 					if (o.gefuehle) this._symbol(m.x, m.y - 14, '+', [150, 255, 190], 1.2);
 					this._melden('geboren', { art: m.art });
 				} else if (beute.filter(f => f.art === art).length < 2) this._neu(art, false);
@@ -702,7 +883,7 @@
 				}
 			}
 			const r = Math.round(p.v * p.ys) - raeuber.length;
-			if (r > 0) this._neu('barsch', false);
+			if (r > 0) this._neu(this._raeuberart(), false);
 			else if (r < 0) {
 				const f = raeuber.find(f => !f.beute) || raeuber[0];
 				if (f.beute) f.beute.gejagt = 0;
@@ -778,7 +959,7 @@
 
 		/** Schnecken und Antennenwels: suchen Algen auf der Scheibe und weiden sie ab */
 		_scheibentier(f, dt) {
-			const a = f.a, o = this.o, hb = a.fig.b * this.cw * f.z / 2, hh = a.fig.h * this.ch * f.z / 2, wels = !a.puff;
+			const a = f.a, o = this.o, hb = a.fig.b * this.cw * f.z / 2, hh = a.fig.h * this.ch * f.z / 2, wels = !!a.huscht;
 			f.angst = Math.max(0, f.angst - dt * .22);
 			f.gestreichelt = Math.max(0, (f.gestreichelt || 0) - dt);
 			f.fremd = 0;
@@ -824,6 +1005,40 @@
 				const [b, h, kraft] = a.putzt, my = wels ? mund : hh * .5;
 				this._kratzen(f.x, f.y + my, b * this.cw * 1.3, h * this.ch, 1 - Math.exp(-dt * kraft * 2));
 			}
+		}
+
+		/** Muräne: steckt in einer Höhle, schaut heraus und zuckt bei Schreck zurück */
+		_hoehlentier(f, dt) {
+			const a = f.a, breit = a.fig.b * this.cw * f.z;
+			f.angst = Math.max(0, f.angst - dt * .12); f.gestreichelt = Math.max(0, (f.gestreichelt || 0) - dt); f.fremd = 0; f.puff = 0;
+			f.satt = Math.max(0, f.satt - dt); f.hunger = Math.min(1, f.hunger + dt / 150);
+			if (!f.platz || !this.dekos.includes(f.platz)) {
+				f.platz = this.dekos.find(p => p.D.hoehle && !this.fische.some(g => g !== f && g.platz === p));
+				if (!f.platz) { f.weg = true; return; }
+				f.aus = 0; f.dreh = f.seite = Math.random() < .5 ? -1 : 1;
+			}
+			const p = f.platz, loch = Math.round(p.x) * this.cw, z = this.zeiger;
+			for (const w of this.wellen) {
+				if (f.welle >= w.nr || w.r < Math.hypot(loch - w.x, f.y - w.y)) continue;
+				f.welle = w.nr;
+				f.angst = Math.min(1, f.angst + w.s * Math.max(0, 1 - w.r / (260 + 420 * w.s)) * 1.6 * this.o.scheu);
+			}
+			if (z.da && this.o.werkzeug === 'jagen' && Math.hypot(z.x - f.x, z.y - f.y) < 150) f.angst = 1;
+			f.wT -= dt;
+			if (f.wT < 0) { f.wT = zf(4, 12); f.ziel = Math.random() < .3 ? .12 : zf(.4, .85); if (f.aus < .15) f.dreh = f.seite = Math.random() < .5 ? -1 : 1; }
+			let ziel = f.geht ? -.1 : f.angst > .25 ? 0 : f.ziel ?? .5;
+			// Futter in Reichweite holt sie sich blitzschnell
+			const kopf = f.x + f.dreh * breit * .45;
+			if (f.hunger > .2 && f.angst < .25 && !f.geht) for (const q of this.futter) {
+				const dx = (q.x - loch) * f.dreh;
+				if (dx > 0 && dx < breit && Math.abs(q.y - f.y) < 45) { ziel = 1; if (Math.abs(q.x - kopf) < 16) { q.weg = true; f.hunger = Math.max(0, f.hunger - .35); f.satt = .5; this._melden('gefressen', { art: f.art }); } }
+			}
+			f.aus += (ziel - f.aus) * Math.min(1, dt * (f.angst > .25 || ziel === 1 ? 6 : .7));
+			if (f.geht && f.aus < 0) { f.weg = true; return; }
+			f.clip = loch - f.dreh * this.cw * 3;
+			f.x = f.clip + f.dreh * (f.aus * breit - breit / 2);
+			f.y = (this.bodenZ[kl(Math.round(p.x), 0, this.cols - 1)] - 1) * this.ch + Math.sin(this.t * .9 + f.ph) * 2;
+			f.vx = f.dreh * 22; f.vy = 0; f.ph += dt * 2.2;
 		}
 
 		_dinge(dt) {
@@ -872,6 +1087,7 @@
 				f.wT = zf(2.5, 7);
 				if (Math.random() < .3) f.wx = -Math.sign(f.wx || 1);
 				f.wx = Math.sign(f.wx || 1) * zf(.45, 1);
+				if (f.luft < 0) { f.wy = this.oben + hh; f.wT = 14; }
 				if (a.boden && Math.random() < .45) { f.wx *= .02; f.wT *= .7; }
 				f.wy = this.oben + hh + (a.band[0] + Math.random() * (a.band[1] - a.band[0])) * (this.unten - this.oben - hh * 2);
 				if (schlaf > .7 && o.gefuehle && Math.random() < .3) this._symbol(f.x, f.y - hh, 'z', [170, 190, 255], 2);
@@ -884,7 +1100,7 @@
 			/* Artgenossen: Abstand, Ausrichtung, Zusammenhalt */
 			let n = 0, mx = 0, my = 0, ax = 0, ay = 0;
 			for (const g of this.fische) {
-				if (g === f || g.a.scheibe || g.tot) continue;
+				if (g === f || g === f.kunde || g.kunde === f || g.a.scheibe || g.a.hoehle || g.tot) continue;
 				const dx = g.x - f.x, dy = g.y - f.y;
 				if (dx > 280 || dx < -280 || dy > 220 || dy < -220) continue;
 				const d = Math.hypot(dx, dy) || 1;
@@ -940,12 +1156,64 @@
 			}
 
 			/* Neu im Becken: Deckung in den Pflanzen suchen */
-			if (f.fremd > .35 && !a.boden) {
+			if (f.fremd > .35 && !a.boden && !a.wohnt) {
 				let best = null, bd = 1e9;
 				// jeder Neuling bevorzugt eine andere Ecke, sonst drängen sich alle an einer Pflanze
 				const lieb = (f.versteck || .5) * W;
-				for (const p of this.pflanzen) if (p.art === 'vallisnerie' || p.art === 'haarnixe') { const d = Math.abs(p.x * this.cw - f.x) * .5 + Math.abs(p.x * this.cw - lieb); if (d < bd) { bd = d; best = p; } }
+				for (const p of this.pflanzen) if (p.P.deckung) { const d = Math.abs(p.x * this.cw - f.x) * .5 + Math.abs(p.x * this.cw - lieb); if (d < bd) { bd = d; best = p; } }
 				if (best) { zx = zx * .4 + kl((best.x * this.cw - f.x) / 60, -1, 1) * f.fremd * 1.3; zy += kl((this.unten - 70 - f.y) / 90, -1, 1) * f.fremd * .8; }
+			}
+
+			/* Bewohner bleiben bei ihrer Pflanze und verkriechen sich darin */
+			if (a.wohnt && !f.geht) {
+				if (!f.haus || !this.pflanzen.includes(f.haus)) {
+					const l = this.pflanzen.filter(p => p.art === a.wohnt && p.x < this.cols), voll = p => this.fische.reduce((n, g) => n + (g.haus === p), 0);
+					f.haus = l.sort((p, q) => voll(p) - voll(q))[0];
+				}
+				const h = f.haus;
+				if (h) {
+					const s = h.triebe[0], rein = f.angst > .3 || schlaf > .5, hy = this._bodenY(h.x * this.cw) - Math.max(1.4, s.g * s.max * (this.unten - this.oben) / this.ch * (rein ? .45 : .95)) * this.ch;
+					const dx = h.x * this.cw - f.x, dy = hy - f.y, d = Math.hypot(dx, dy) || 1, k = rein ? 2.2 : d > 58 ? 1.6 : .25;
+					if (d > (rein ? 9 : 24)) { zx = zx * .5 + dx / d * k; zy = zy * .5 + dy / d * k; if (d > 200) eile = Math.max(eile, .8); }
+				}
+			}
+
+			/* Putzer suchen sich einen größeren Fisch, der dabei stillhält */
+			if (a.pflegt && !f.geht && f.angst < .4) {
+				f.kT = (f.kT ?? zf(2, 8)) - dt;
+				if (f.kunde && (f.kT < 0 || f.kunde.weg || f.kunde.geht || f.kunde.angst > .4)) { f.kunde = null; f.kT = zf(6, 16); }
+				if (!f.kunde && f.kT < 0) {
+					const l = this.fische.filter(g => g.a.fig.h > 2 && !g.geht && !g.tot && !g.a.klein && !g.a.qualle && !g.a.scheibe && !g.a.boden && !g.a.wohnt && !g.a.raeuber && g.angst < .3 && Math.hypot(g.x - f.x, g.y - f.y) < 520);
+					f.kunde = l[Math.random() * l.length | 0] || null; f.kT = f.kunde ? zf(9, 15) : 3;
+				}
+				const g = f.kunde;
+				if (g) {
+					const b = g.a.fig.b * this.cw * .4, px = g.x + Math.sin(this.t * .7 + f.ph * .1) * b, py = g.y + Math.cos(this.t * .9) * g.a.fig.h * this.ch * .38;
+					const dx = px - f.x, dy = py - f.y, d = Math.hypot(dx, dy) || 1;
+					zx = dx / d * Math.min(2, d / 14); zy = dy / d * Math.min(2, d / 14); eile = d > 80 ? .9 : .2;
+					if (d < b + 20) { g.gestreichelt = .3; if (o.gefuehle && Math.random() < dt * .5) this._symbol(f.x, f.y - 10, '*', [190, 240, 255], .9); }
+				}
+			}
+
+			/* Lungenatmer holen Luft */
+			if (a.atmet) {
+				f.luft = (f.luft ?? zf(15, 60)) - dt;
+				if (f.luft < 0) {
+					f.wy = this.oben + hh; zy = Math.min(zy, -.6);
+					if (f.y < this.oben + hh + 14) { f.luft = zf(60, 120); f.wT = 0; for (let k = 0; k < 7; k++) this._symbol(f.x + f.seite * hb + zf(-10, 10), this.oben + zf(-2, 10), 'o°.'[k % 3], [220, 245, 255], zf(.5, 1.2)); }
+				}
+			}
+
+			/* Tarnung: ruhig in der Farbe der Umgebung, bei Schreck rot und mit Tintenwolke */
+			if (a.tarnt) {
+				let nah = this.pal.sand, bd = 90;
+				for (const p of this.pflanzen) { const d = Math.abs(p.x * this.cw - f.x); if (d < bd) { bd = d; nah = p.farben[1]; } }
+				const rot = f.angst > .3, ziel = rot ? [255, 90, 70] : nah, q = Math.min(1, dt * (rot ? 6 : .8));
+				f.haut = f.haut || [...f.pal.a];
+				for (let i = 0; i < 3; i++) f.haut[i] += (ziel[i] - f.haut[i]) * q;
+				f.pal = { a: f.haut, b: f.haut.map(v => v * .8), w: f.pal.w };
+				f.tinte = Math.max(0, (f.tinte || 0) - dt);
+				if (f.angst > .6 && !f.tinte && !f.fremd) { f.tinte = 14; for (let k = 0; k < 16; k++) this._symbol(f.x - f.seite * zf(0, 46), f.y + zf(-22, 16), '@%#&'[k % 4], [96, 74, 140], zf(1.4, 3.2)); }
 			}
 
 			/* Futter */
@@ -1001,8 +1269,8 @@
 			}
 
 			/* Hinaus, wenn das Becken zu klein geworden ist */
-			const rand = hb + 14, tor = this.verbund && !a.revier ? this.verbund.offen : ZU;
-			if (f.geht) { const s = tor.links !== tor.rechts ? (tor.links ? 1 : -1) : f.x > W / 2 ? 1 : -1; zx = s * 2; eile = Math.max(eile, .8); }
+			const rand = hb + 14, tor = this.verbund && !a.revier && !a.wohnt && !a.boden ? this.verbund.offen : ZU;
+			if (f.geht) { const s = tor.links !== tor.rechts ? (tor.links ? 1 : -1) : f.x > W / 2 ? 1 : -1; zx = s * 2; if (f.eilig) zy *= .3; eile = Math.max(eile, .8); }
 			else {
 				if (f.x < rand && !tor.links) { zx += (rand - f.x) / rand * 2.4; if (f.wx < 0) f.wx = -f.wx; }
 				if (f.x > W - rand && !tor.rechts) { zx -= (f.x - W + rand) / rand * 2.4; if (f.wx > 0) f.wx = -f.wx; }
@@ -1010,12 +1278,14 @@
 
 			/* Geschwindigkeit */
 			const staerke = Math.hypot(zx, zy) || 1, k = Math.min(1, staerke) / staerke;
-			const v = a.tempo * f.eigen * (1 + eile * 1.5 + f.angst * 1.6) * (1 - schlaf * .72) * (f.gestreichelt ? .25 : 1) * (1 - f.fremd * .3);
+			const v = (f.eilig ? Math.max(a.tempo, 85) : a.tempo) * f.eigen * (1 + eile * 1.5 + f.angst * 1.6) * (1 - schlaf * .72) * (f.gestreichelt ? .25 : 1) * (1 - f.fremd * .3);
 			const traeg = Math.min(1, dt * (1.6 + f.angst * 4 + eile * 2));
 			f.vx += (zx * k * v - f.vx) * traeg;
 			f.vy += (zy * k * v * .8 - f.vy) * traeg;
 			if (a.qualle) { const p = Math.sin(this.t * 1.5 + f.ph); f.vy = (p > 0 ? -p * 20 : 7) + kl((f.wy - f.y) / 14, -12, 12); f.vx = f.wx * 5 + o.stroemung * 4; }
 			f.x += f.vx * dt; f.y += f.vy * dt;
+			// Bodentiere sinken, wenn sie oben eingesetzt werden
+			if (a.boden && f.y < boden - 30) f.y += 48 * dt;
 			// durch die offene Seite ins Nachbarbecken
 			if (!f.geht && !f.beute) {
 				if (tor.links && f.x < -hb - 6 && f.vx < 0) return this.verbund.hinueber(f, -1);
@@ -1090,18 +1360,22 @@
 			}
 
 			/* 4. Deko und Pflanzen */
-			for (const p of this.dekos) {
-				const D = DEKO[p.deko], x0 = Math.round(p.x) - (D.fig.b >> 1), y0 = this.bodenZ[kl(Math.round(p.x), 0, cols - 1)] - D.fig.h + 1;
-				D.fig.rechts.forEach((z, y) => {
-					const a = z.search(/\S/), e = z.trimEnd().length;
-					for (let x = a; x < e; x++) this._setz(x0 + x, y0 + y, z.charCodeAt(x), ...D.farbe, .05);
-				});
-			}
+			const deko = p => {
+				// beim Wechsel der Welt versinkt sie im Sand
+				const D = p.D, x0 = Math.round(p.x) - (D.fig.b >> 1), y0 = this.bodenZ[kl(Math.round(p.x), 0, cols - 1)] - D.fig.h + 1, tief = Math.round((1 - this.bau) * D.fig.h);
+				for (let y = 0; y < D.fig.h - tief; y++) {
+					const z = D.fig.rechts[y], a = z.search(/\S/), e = z.trimEnd().length;
+					for (let x = a; x < e; x++) this._setz(x0 + x, y0 + y + tief, z.charCodeAt(x), ...(D.palette && D.palette[D.fig.fr[y][x]] || D.farbe || D.palette.s), .05);
+				}
+			};
+			for (const p of this.dekos) if (!p.D.hoehle) deko(p);
 			this.dachNeu.fill(1e9);
 			for (const p of this.pflanzen) this._pflanze(p);
+			// Höhlen bleiben frei sichtbar
+			for (const p of this.dekos) if (p.D.hoehle) deko(p);
 			[this.dach, this.dachNeu] = [this.dachNeu, this.dach];
 
-			/* 5. Platz für Fische freiräumen, damit sie sich vom Wasser abheben */
+			/* 5. Zellen unter den Zeichen der Tiere freiräumen, damit sie lesbar bleiben */
 			for (const f of this.fische) this._freiraeumen(f, this._figur(f));
 			for (const d of this.dinge) this._freiraeumen({ x: d.x, y: d.y, z: 1 }, d.a.fig);
 
@@ -1114,6 +1388,9 @@
 			ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 			ctx.imageSmoothingEnabled = true;
 			ctx.drawImage(grund, 0, 0, cols * cw, rows * ch);
+			this._mal = pal.mono;
+			ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+			for (const w of this.gaeste) this._gastMalen(w);
 			const g = glyph.getContext('2d');
 			g.setTransform(dpr, 0, 0, dpr, 0, 0);
 			g.globalCompositeOperation = 'source-over';
@@ -1200,11 +1477,13 @@
 		}
 
 		_pflanze(p) {
-			const P = PFLANZEN[p.art], { t, o, rows, cols } = this, c0 = P.farben[0], c1 = P.farben[1];
+			const P = p.P, { t, o, rows, cols, bau } = this, [c0, c1] = p.farben;
 			const tiefe = rows - this.sandH - this.oben / this.ch;
 			for (const s of p.triebe) {
 				const fuss = p.x + s.dx, fz = this.bodenZ[kl(Math.round(fuss), 0, cols - 1)];
-				const h = Math.max(1, s.g * s.max * tiefe), n = Math.ceil(h);
+				const h = s.g * s.max * tiefe * bau, n = Math.max(bau < .05 ? 0 : 1, Math.ceil(h));
+				if (!n) continue;
+				if (FORMEN[P.art]) { this._koralle(p, s, n, Math.round(fuss), fz); continue; }
 				let alt = fuss, x = fuss, y = fz;
 				for (let i = 0; i < n; i++) {
 					const q = (i + 1) / Math.max(n, 5);
@@ -1238,17 +1517,31 @@
 			}
 		}
 
-		_figur(f) { return f.ab && f.a.figAb ? f.a.figAb : f.puff > .5 ? f.a.figPuff : f.a.fig2 && Math.sin(this.t * 1.5 + f.ph * .2) > 0 ? f.a.fig2 : f.a.fig; }
+		/** feste Wuchsform aus FORMEN; sie wird nur neu gerechnet, wenn die Koralle eine Zeile wächst */
+		_koralle(p, s, n, fuss, fz) {
+			if (s.fn !== n) { s.fn = n; s.form = FORMEN[p.P.art](n, k => hash(p.i * 7 + k, 50)); }
+			const { t, o, cols } = this, [c0, c1] = p.farben, w = s.w, eigen = .24 + (p.P.glut ? Math.max(0, this.dunkel - .3) * p.P.glut : 0);
+			for (const [dx, dy, c, q, aus, ph] of s.form) {
+				const x = Math.round(fuss + dx + (aus ? (Math.sin(t * (.7 + o.stroemung * .6) + p.x * .2 + (ph || 0) - dy * .25) * (.4 + o.stroemung * 1.2) * p.P.wind + s.b * .3) * aus : 0)), y = fz - 1 - dy;
+				// verblüht ausgeblichen, nicht braun
+				this._setz(x, y, c.charCodeAt(0), (c0[0] + (c1[0] - c0[0]) * q) * (1 - w) + 235 * w, (c0[1] + (c1[1] - c0[1]) * q) * (1 - w) + 232 * w, (c0[2] + (c1[2] - c0[2]) * q) * (1 - w) + 222 * w, eigen);
+				if (x >= 0 && x < cols && dy > 0) this.dachNeu[x] = Math.min(this.dachNeu[x], y + 1);
+			}
+		}
+
+		_figur(f) { return f.ab && f.a.figAb ? f.a.figAb : f.puff > .5 ? f.a.figPuff : f.a.fig2 && Math.sin(this.t * (f.a.schlag || 1.5) + f.ph * .2) > 0 ? f.a.fig2 : f.a.fig; }
 
 		_freiraeumen(f, fig) {
 			const s = f.dreh === undefined ? 1 : Math.max(.3, Math.abs(f.dreh)), { cw, ch, cols, rows, zch } = this;
 			for (let y = 0; y < fig.h; y++) {
-				const z = f.dreh < 0 ? fig.links[y] : fig.rechts[y], a = z.search(/\S/), e = z.trimEnd().length;
-				if (a < 0) continue;
-				const zy = Math.floor((f.y + (y - (fig.h - 1) / 2) * ch * f.z) / ch);
+				const z = f.dreh < 0 ? fig.links[y] : fig.rechts[y], zy = Math.floor((f.y + (y - (fig.h - 1) / 2) * ch * f.z) / ch);
 				if (zy < 0 || zy >= rows) continue;
-				const x0 = Math.max(0, Math.floor((f.x + (a - fig.b / 2) * cw * f.z * s) / cw)), x1 = Math.min(cols, Math.ceil((f.x + (e - fig.b / 2) * cw * f.z * s) / cw));
-				for (let x = x0; x < x1; x++) zch[zy * cols + x] = 32;
+				// nur unter den Zeichen selbst, dazwischen bleibt das Tier durchsichtig
+				for (let k = 0; k < fig.b; k++) {
+					if (z[k] === ' ') continue;
+					const x0 = Math.max(0, Math.floor((f.x + (k - fig.b / 2) * cw * f.z * s) / cw)), x1 = Math.min(cols, Math.ceil((f.x + (k + 1 - fig.b / 2) * cw * f.z * s) / cw));
+					for (let x = x0; x < x1; x++) if (f.clip === undefined || (x * cw - f.clip) * f.dreh > 0) zch[zy * cols + x] = 32;
+				}
 			}
 		}
 
@@ -1279,16 +1572,17 @@
 			let px = f.x, py = f.y;
 			if (o.raster) { px = Math.round(px / cw) * cw; py = Math.round(py / ch) * ch; }
 			this._schrift(f.z);
-			this.ctx.globalAlpha = f.tot ? kl((14 - f.tot) / 6, 0, 1) : 1;
+			this.ctx.globalAlpha = f.tot ? kl((14 - f.tot) / 6, 0, 1) : Math.max(0, f.klar ?? 1);
 			const l = this._lichtBei(f.x, f.y), blass = f.tot ? .8 : f.fremd * .55, eigen = a.leuchtet ? .35 + this.dunkel * .4 : .32;
-			const lauf = Math.hypot(f.vx, f.vy), amp = o.raster || a.qualle || a.scheibe || f.tot ? 0 : Math.min(3.2, .5 + lauf * .028) * f.z;
-			const steig = o.raster || a.qualle || a.scheibe || f.tot ? 0 : kl(f.vy / (Math.abs(f.vx) + 26), -.35, .35);
+			const lauf = Math.hypot(f.vx, f.vy), amp = o.raster || a.steif || a.qualle || a.scheibe || f.tot ? 0 : Math.min(3.2, .5 + lauf * .028) * f.z;
+			const steig = o.raster || a.wohnt && a.steif || a.qualle || a.scheibe || f.tot ? 0 : kl(f.vy / (Math.abs(f.vx) + 26), -.35, .35);
 			// beim Wenden rücken die Zeichen zusammen; wer zu dicht stünde, entfällt
 			const schritt = Math.max(1, Math.round(.62 / s));
 			for (let y = 0; y < fig.h; y++) for (let x = 0; x < fig.b; x++) {
 				const c = f.tot && zeilen[y][x] === 'O' ? 'x' : zeilen[y][x];
 				if (c === ' ' || schritt > 1 && (x - (fig.b >> 1)) % schritt) continue;
 				const rel = (x - (fig.b - 1) / 2) * cw * f.z * s;
+				if (f.clip !== undefined && (px + rel - f.clip) * f.dreh < 0) continue;
 				const vonKopf = links ? x / fig.b : 1 - (x + 1) / fig.b;
 				const welle = Math.sin(f.ph * 1.6 - vonKopf * 4.2) * amp * vonKopf;
 				let p = f.pal[farben[y][x]] || [220, 220, 220];
@@ -1341,6 +1635,8 @@
 	Aquarium.STANDARD = STANDARD;
 	Aquarium.GRENZEN = GRENZEN;
 	Aquarium.WERKZEUGE = WERKZEUGE;
+	Aquarium.welt = global.AquariumArten.welt;
+	Aquarium.WELTEN = WELTEN;
 	Aquarium.von = el => el && el._aquarium || null;
 	global.Aquarium = Aquarium;
 })(typeof window !== 'undefined' ? window : globalThis);

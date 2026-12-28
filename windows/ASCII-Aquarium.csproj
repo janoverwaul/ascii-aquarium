@@ -36,6 +36,7 @@
 	<!-- das Aquarium selbst, unverändert aus dem Hauptordner -->
 	<ItemGroup>
 		<EmbeddedResource Include="../schoner.html;../style.css;../arten.js;../core.js;../vorfuehrung.js;../verbund.js;../schoner.js" LogicalName="web/%(Filename)%(Extension)" />
+		<EmbeddedResource Include="../welten/*.js" LogicalName="web/welten/%(Filename)%(Extension)" />
 	</ItemGroup>
 
 	<!-- WebView2 steckt mit in der Datei, siehe Bausteine.cs -->

@@ -40,6 +40,7 @@
 		takt(jetzt = performance.now()) {
 			if (jetzt - this._zuletzt < MELDEN) return;
 			this._zuletzt = jetzt;
+			if (this._welt !== this.aq.o.welt) { this._welt = this.aq.o.welt; this.fehlt = {}; this._geduld = {}; }
 			this._melden();
 			for (const [id, b] of this.andere) if (jetzt - b.zeit > STILLE) this.andere.delete(id);
 			this._tore();
@@ -50,7 +51,7 @@
 			const a = this.aq, soll = a._sollAlle(), summe = Object.values(soll).reduce((s, n) => s + n, 0);
 			const da = a.fische.filter(f => !f.geht).length;
 			this.voll = da > summe * 1.2 + 2; this.eng = da > summe * 1.08;
-			this._senden({ typ: 'da', ort: this._ort(), modus: a.o.modus, voll: this.voll, fehlt: this.fehlt });
+			this._senden({ typ: 'da', ort: this._ort(), modus: a.o.modus, welt: a.o.welt, voll: this.voll, fehlt: this.fehlt });
 		}
 
 		/** Nachbarn sind die nächsten Becken in der Reihenfolge von links nach rechts */
@@ -59,7 +60,7 @@
 			const reihe = [ich, ...this.andere.values()].sort((p, q) => p.ort - q.ort || (p.id < q.id ? -1 : 1)), n = reihe.indexOf(ich);
 			this.links = reihe[n - 1] || null; this.rechts = reihe[n + 1] || null; this.nummer = n;
 			// im Pflegemodus rechnet jedes Becken seine Räuber und Beute selbst, dann bleibt zu
-			const auf = b => !!b && !b.voll && b.modus !== 'pflege' && this.aq.o.modus !== 'pflege';
+			const auf = b => !!b && !b.voll && b.welt === this.aq.o.welt && b.modus !== 'pflege' && this.aq.o.modus !== 'pflege';
 			this.offen.links = auf(this.links); this.offen.rechts = auf(this.rechts);
 		}
 
@@ -68,7 +69,7 @@
 			const { links, rechts } = this.offen;
 			if (!this.eng || !links && !rechts || Math.random() > .2) return;
 			const seite = links && (!rechts || Math.random() < .5) ? -1 : 1;
-			const wer = this.aq.fische.filter(f => !f.geht && !f.a.scheibe && !f.a.revier && !f.a.qualle), eine = wer[Math.random() * wer.length | 0];
+			const wer = this.aq.fische.filter(f => !f.geht && !f.a.scheibe && !f.a.revier && !f.a.qualle && !f.a.wohnt && !f.a.boden && !f.a.hoehle), eine = wer[Math.random() * wer.length | 0];
 			if (eine) for (const f of wer) if (f === eine || f.art === eine.art && f.a.schwarm > .3) { f.wx = seite; f.wT = 10; }
 		}
 
@@ -78,7 +79,9 @@
 				this.andere.set(m.von, Object.assign(m, { id: m.von, zeit: performance.now() }));
 				if (neu) { this._melden(); this._tore(); }
 			} else if (m.typ === 'ende') { this.andere.delete(m.von); this._tore(); }
-			else if (m.typ === 'fisch' && m.an === this.id) this._ankunft(m);
+			else if (m.an !== this.id) return;
+			else if (m.typ === 'fisch') this._ankunft(m);
+			else if (m.typ === 'gast') { const g = this.aq.gast(m.art, m.seite, m.tief); if (g) { g.pal = m.pal; g.ph = m.ph; } }
 		}
 
 		/** schickt einen Fisch auf die andere Seite: -1 = links, 1 = rechts */
@@ -93,6 +96,12 @@
 			a._melden('hinueber', { art: f.art, seite });
 		}
 
+		/** ein Gast wie der Wal zieht im Nachbarbecken weiter, sobald seine Nase den Rand erreicht */
+		gastWeiter(g) {
+			const ziel = g.r < 0 ? this.links : this.rechts;
+			if (ziel && ziel.welt === this.aq.o.welt) this._senden({ typ: 'gast', an: ziel.id, art: g.art, seite: g.r, tief: g.tief, pal: g.pal, ph: g.ph });
+		}
+
 		_ankunft({ seite, fisch }) {
 			const a = this.aq, h = a.unten - a.oben;
 			if (!global.AquariumArten.FISCHE[fisch.art]) return;
@@ -101,6 +110,8 @@
 			const hb = f.a.fig.b * a.cw * f.z / 2;
 			f.x = seite > 0 ? -hb - 5 : a.W + hb + 5;
 			f.wy = a.oben + fisch.zielTief * h; f.wx = seite; f.wT = 4 + Math.random() * 4;
+			// kam er mitten in einem Szenenwechsel an, zieht er gleich weiter
+			if (f.a.welt !== a.o.welt) f.geht = f.eilig = true;
 			a.fische.sort((p, q) => p.z - q.z);
 			a._melden('ankunft', { art: f.art, seite });
 		}
@@ -114,6 +125,7 @@
 			if (!this.andere.size || this.aq.o.modus === 'pflege') return fehlt;
 			let summe = fehlt, dran = fehlt !== 0;
 			for (const b of this.andere.values()) {
+				if (b.welt !== this.aq.o.welt) continue;
 				const n = (b.fehlt && b.fehlt[art]) || 0;
 				summe += n;
 				if (n * fehlt > 0 && (Math.abs(n) > Math.abs(fehlt) || n === fehlt && b.id < this.id)) dran = false;

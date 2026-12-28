@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['windows/**', '.github/workflows/windows.yml', '*.js', 'schoner.html', 'style.css']
+    paths: ['windows/**', '.github/workflows/windows.yml', '*.js', 'welten/**', 'schoner.html', 'style.css']
   workflow_dispatch:
 
 permissions:

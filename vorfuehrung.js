@@ -18,45 +18,27 @@
 	};
 
 	/*
-	 * dauer in Sekunden, blende = Zeit für den Übergang am Anfang der Szene.
-	 * ereignisse: [Sekunde in der Szene, Funktion(aquarium)]
+	 * Die Szenen stehen bei den Lebenswelten (welten/*.js), gezeigt wird eine Welt nach der anderen.
+	 *   dauer       in Sekunden, blende = Zeit für den Übergang am Anfang der Szene
+	 *   ein         Optionen der Szene, alles andere kommt aus GRUND; stunde läuft über eine Runde nur vorwärts
+	 *   ereignisse  [Sekunde in der Szene, Funktion(aquarium)]
+	 *   wischen     [von, bis] in Sekunden: Scheibe putzen
+	 *   lang        andere Werte für ruhige Durchläufe; ein darf hier eine Funktion des Zeitfaktors sein
 	 */
-	const SZENEN = [
-		{ name: 'Morgen', dauer: 11, blende: 7, ein: { stunde: 8.6, lampeHell: .5, lampeX: .22 } },
-		{ name: 'Mittag', dauer: 12, blende: 5, ein: { stunde: 13, lampeHell: .9, lampeX: .34 }, ereignisse: [[1, a => a.einsetzen('guppy', a.W * .45)], [4, a => a.fuettern(a.W * .6, a.oben, 9)], [6, a => a.fuettern(a.W * .4, a.oben, 9)]] },
-		{ name: 'Riff', dauer: 13, blende: 5, ein: { wasser: 'riff', stroemung: 1, blasen: .9, lampeFarbe: '#ffd0f0', lampeX: .62, lampeBreite: .8, raeuber: true } },
-		{ name: 'Abend', dauer: 12, blende: 6, ein: { wasser: 'riff', stunde: 18.9, lampeFarbe: '#ff9a50', lampeHell: 1.3, lampeX: .74, lampeBreite: .7, raeuber: true } },
-		{ name: 'Nacht', dauer: 15, blende: 6, ein: { stunde: 23, lampeFarbe: '#7a86ff', lampeHell: .55, lampeX: .5, lampeBreite: .9, stroemung: .3, blasen: .3, leuchten: .75 } },
-		{ name: 'Schwarzwasser', dauer: 13, blende: 6, ein: { wasser: 'schwarzwasser', stunde: 32.5, lampeX: .36, lampeHell: 1.2, lampeBreite: .7, truebung: .55 } },
-		{
-			name: 'Pflege', dauer: 27, blende: 4, ein: { modus: 'pflege', lebenstempo: 2.5, algen: 8, stunde: 37, lampeX: .5, lampeHell: 1.2, lampeBreite: .9 },
-			ereignisse: [[17, a => a.setOptionen({ algen: 0, lebenstempo: 1 })]], wischen: [17.5, 26]
-		},
-		{ name: 'Grüner Monitor', dauer: 11, blende: 4, ein: { wasser: 'monitor', stunde: 37, leuchten: .7, lampeX: .66 } },
-		{ name: 'Ausklang', dauer: 10, blende: 6, ein: { stunde: 30, lampeHell: .5, lampeX: .22 } }
-	];
+	const szenen = () => Object.values(Aquarium.WELTEN).flatMap(w => w.szenen.map(z => Object.assign({ welt: w.id }, z)));
+	const dehnen = (z, k) => Object.assign({}, z, { dauer: z.dauer * k, blende: z.blende * k, ereignisse: (z.ereignisse || []).map(([s, f]) => [s * k, f]), wischen: z.wischen && z.wischen.map(s => s * k) });
+	const summe = l => l.reduce((s, z) => s + z.dauer, 0);
 
 	/*
 	 * Szenen für eine Wunschlänge in Sekunden. Bis 3 Minuten die kurze Fassung, darüber ruhige
-	 * Durchläufe von etwa 15 Minuten. Licht und Farben wiederholen sich je Durchlauf, die Fische nie.
+	 * Durchläufe von etwa 15 Minuten, auf Wunsch nur aus einer Welt. Licht und Farben wiederholen sich je Durchlauf, die Fische nie.
 	 */
-	function strecken(sekunden) {
-		if (sekunden <= 180) { const k = sekunden / SZENEN.reduce((s, z) => s + z.dauer, 0); return SZENEN.map(z => Object.assign({}, z, { dauer: z.dauer * k, blende: z.blende * k, ereignisse: (z.ereignisse || []).map(([s, f]) => [s * k, f]), wischen: z.wischen && z.wischen.map(s => s * k) })); }
-		const runden = Math.max(1, Math.round(sekunden / 900)), k = sekunden / runden / 900;
-		const D = [85, 115, 110, 95, 120, 100, 135, 65, 75], B = [28, 22, 28, 35, 35, 35, 22, 18, 35];
-		const F = (s, x, n) => [s * k, a => a.fuettern(a.W * x, a.oben, n)];
-		const E = [
-			[], [[12 * k, a => a.einsetzen('guppy', a.W * .45)], F(25, .6, 9), F(27, .55, 6), F(50, .35, 9), [62 * k, a => a.einsetzen('goldfisch', a.W * .7)], F(74, .7, 8), F(98, .4, 9)],
-			[[35 * k, a => a.einwerfen('flasche', a.W * .4)], F(60, .5, 8), F(88, .7, 8)], [F(38, .65, 9), F(70, .4, 8)], [],
-			[F(34, .4, 9), F(55, .7, 7), F(80, .3, 8)], [[99 * k, a => a.setOptionen({ algen: 0, lebenstempo: 1 })]], [F(20, .5, 9), F(42, .7, 8)], []
-		];
-		const liste = [];
-		for (let r = 0; r < runden; r++) SZENEN.forEach((z, i) => {
-			const n = Object.assign({}, z, { dauer: D[i] * k, blende: B[i] * k, ereignisse: E[i] });
-			if (z.wischen) { n.wischen = [101 * k, 130 * k]; n.ein = Object.assign({}, z.ein, { lebenstempo: 1.4, algen: Math.min(8, 2.6 / k) }); }
-			liste.push(n);
-		});
-		return liste;
+	function strecken(sekunden, welt) {
+		const kurz = szenen().filter(z => !welt || z.welt === welt);
+		if (sekunden <= 180) { const k = sekunden / summe(kurz); return kurz.map(z => dehnen(z, k)); }
+		const lang = kurz.map(z => Object.assign({}, z, { ereignisse: [], wischen: undefined }, z.lang)), runden = Math.max(1, Math.round(sekunden / 900)), k = sekunden / runden / summe(lang);
+		const runde = lang.map((z, i) => { const n = dehnen(z, k), e = z.lang && z.lang.ein; n.ein = Object.assign({}, kurz[i].ein, typeof e === 'function' ? e(k) : e); return n; });
+		return Array.from({ length: runden }, () => runde).flat();
 	}
 
 	const weich = q => { q = Math.min(1, Math.max(0, q)); return q * q * (3 - 2 * q); };
@@ -64,9 +46,9 @@
 	const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 
 	class Vorfuehrung {
-		constructor(aquarium, szenen = SZENEN) {
-			this.aq = aquarium; this.szenen = szenen; this.laeuft = false; this.t = 0;
-			this.dauer = szenen.reduce((s, z) => s + z.dauer, 0);
+		constructor(aquarium, liste = szenen()) {
+			this.aq = aquarium; this.szenen = liste; this.laeuft = false; this.t = 0;
+			this.dauer = summe(liste);
 			this._tick = this._tick.bind(this);
 		}
 
@@ -87,12 +69,14 @@
 			if (nr !== this.nr) {
 				this.nr = nr; this.vt = -1; seit = this.sprung ? t : -1; this.sprung = false;
 				this.von = a.getOptionen(); this.von.stunde = this.stunde % 24;
-				this.nach = Object.assign({}, GRUND, z.ein);
+				const w = Aquarium.WELTEN[z.welt] ? z.welt : this.von.welt;
+				this.nach = Object.assign({}, GRUND, { welt: w, wasser: Aquarium.WELTEN[w].wasser }, z.ein);
 				// die Uhr läuft immer vorwärts
 				this.nach.stunde %= 24;
 				while (this.nach.stunde < this.von.stunde - .01) this.nach.stunde += 24;
 				const sofort = {};
 				for (const k in this.nach) if (typeof this.nach[k] !== 'number' && k !== 'lampeFarbe' && this.nach[k] !== this.von[k]) sofort[k] = this.nach[k];
+				if (sofort.welt) sofort.wasser = this.nach.wasser;
 				sofort.lebenstempo = this.nach.lebenstempo; sofort.algen = this.nach.algen;
 				a.setOptionen(sofort);
 				a._melden('szene', { name: z.name });
@@ -152,7 +136,7 @@
 			return this;
 		}
 	}
-	Vorfuehrung.SZENEN = SZENEN;
+	Object.defineProperty(Vorfuehrung, 'SZENEN', { get: szenen });
 	Vorfuehrung.strecken = strecken;
 	global.Vorfuehrung = Vorfuehrung;
 })(typeof window !== 'undefined' ? window : globalThis);

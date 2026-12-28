@@ -2,7 +2,7 @@
 
 Ein lebendiges Aquarium aus Textzeichen, das das ganze Browserfenster füllt. Reines JavaScript, keine Abhängigkeiten, kein Build.
 
-*An interactive, full-window ASCII aquarium in plain JavaScript: schooling fish, real lighting, growing plants, algae to wipe off the glass, and a small Lotka–Volterra ecosystem. No dependencies, no build step – just open `index.html`. The user interface is in German.*
+*An interactive, full-window ASCII aquarium in plain JavaScript: schooling fish, a freshwater tank and a coral reef with a passing whale, real lighting, growing plants, algae to wipe off the glass, and a small Lotka–Volterra ecosystem. No dependencies, no build step – just open `index.html`. The user interface is in German.*
 
 **[Live ausprobieren / Live demo](https://janoverwaul.github.io/ascii-aquarium/)**
 
@@ -11,6 +11,10 @@ Ein lebendiges Aquarium aus Textzeichen, das das ganze Browserfenster füllt. Re
 **Video auf YouTube:** [Demo, 2 Minuten](https://youtu.be/QKtxtbTYnms) · [Aquarium zum Laufenlassen, 1 Stunde / 1 hour](https://youtu.be/GuRMuyoE0Ko)
 
 [![Mittag im klaren Wasser](bilder/mittag.jpg)](https://janoverwaul.github.io/ascii-aquarium/)
+
+| Korallenriff mit Buckelwal | Riff bei Nacht |
+|---|---|
+| ![Korallenriff mit durchziehendem Wal](bilder/riff.jpg) | ![Riff bei Nacht](bilder/riffnacht.jpg) |
 
 | Nacht | Schwarzwasser | Algen putzen |
 |---|---|---|
@@ -22,7 +26,10 @@ Direkt im Browser unter [janoverwaul.github.io/ascii-aquarium](https://janoverwa
 
 ## Was es kann
 
-- **Dreizehn Tierarten:** Neonsalmler, Guppy, Goldfisch, Skalar, Kampffisch, Kugelfisch, Panzerwels, Garnele, Qualle, Raubbarsch, Antennenwels, große und kleine Schnecke
+- **Zwei Lebenswelten:** Süßwasser und Korallenriff. Beim Wechsel schwimmen die alten Tiere hinaus und die neuen herein.
+- **Süßwasser, 13 Tierarten:** Neonsalmler, Guppy, Goldfisch, Skalar, Kampffisch, Kugelfisch, Panzerwels, Garnele, Qualle, Raubbarsch, Antennenwels, große und kleine Schnecke
+- **Korallenriff, 18 Tierarten:** Fahnenbarsch, Schwalbenschwänzchen, Clownfisch, Paletten-Doktorfisch, Falterfisch, Kaiserfisch, Putzerlippfisch, Seepferdchen, Adlerrochen, Meeresschildkröte, Oktopus, Muräne, Einsiedlerkrebs, Seestern, Turbanschnecke, Ohrenqualle, Riffhai und als seltener Gast ein Buckelwal
+- **Im Riff:** Clownfische wohnen in Anemonen, Putzerfische kümmern sich um größere Fische, die Muräne schaut aus ihrer Höhle, der Oktopus tarnt sich und stößt bei Schreck Tinte aus, die Schildkröte holt Luft, Korallen schimmern nachts
 - **Verhalten:** Schwarm nach den Boids-Regeln, Revier, Scheu, Neugier, Eingewöhnung von Neulingen, Schlaf bei Nacht
 - **Licht:** Tageszeit, verschiebbare Lampe mit Farbe und Kegel, Lichtstrahlen, Schatten, leuchtende Tiere
 - **Pflanzen:** wachsen Zeichen für Zeichen nach Licht und weichen Fischen aus
@@ -42,6 +49,8 @@ Direkt im Browser unter [janoverwaul.github.io/ascii-aquarium](https://janoverwa
 | `Leertaste` | Werkzeug am Zeiger ausführen |
 | `N` / `O` | Fisch einsetzen / Gegenstand wechseln |
 | `T` / `D` | Tag und Nacht / Lampe |
+| `I` | Lebenswelt wechseln: Süßwasser / Korallenriff |
+| `R` | Raubfisch rein / raus |
 | `C` | Modus wechseln |
 | `A` | Vorführung: Szenen wechseln von selbst |
 | `Y` | Bildschirmschoner öffnen, `Esc` führt zurück |
@@ -72,6 +81,7 @@ Die [Schoner-Seite](https://janoverwaul.github.io/ascii-aquarium/schoner.html) (
 | `?becken=verbund` | die Fenster gehören zusammen, Fische schwimmen von einem ins andere |
 | `platz=0`, `platz=1` … | Reihenfolge im Verbund von links nach rechts, sonst zählt die Lage der Fenster |
 | `licht=uhr` | Tageslicht nach der Uhr statt wechselnder Szenen |
+| `welt=riff`, `welt=suesswasser` | nur diese Lebenswelt, sonst wechseln sie sich ab |
 | `bilder=30` | höchstens so viele Bilder je Sekunde |
 
 Mehrere Angaben verbindet `&`, zum Beispiel `schoner.html?becken=verbund&bilder=60`. Zum Ausprobieren zwei Fenster nebeneinander mit `?becken=verbund` öffnen, beide müssen sichtbar sein. Der Verbund braucht eine Webadresse, mit direkt geöffneten Dateien (`file://`) bleibt jedes Becken für sich.
@@ -90,8 +100,9 @@ Die [Aufnahme-Seite](https://janoverwaul.github.io/ascii-aquarium/aufnahme.html)
 | Datei | Inhalt |
 |---|---|
 | `core.js` | Simulation, Licht, Zeichnen |
-| `arten.js` | Figuren und Eigenschaften der Tiere, Pflanzen und Gegenstände |
-| `vorfuehrung.js` | Szenen für den automatischen Wechsel |
+| `welten/` | je Lebenswelt eine Datei mit Tieren, Pflanzen, Deko und Szenen |
+| `arten.js` | Verzeichnis der Welten, Bedeutung aller Werte, Gegenstände |
+| `vorfuehrung.js` | automatischer Wechsel der Szenen |
 | `ui.js`, `style.css` | Bedienleisten, Tastatur, Dialoge |
 | `schoner.html`, `schoner.js` | Bildschirmschoner |
 | `verbund.js` | verbindet Becken in mehreren Fenstern |
@@ -104,11 +115,14 @@ Der Kern läuft auch ohne Bedienung auf jedem `<canvas>`:
 <canvas id="becken" style="width:100%;height:400px"></canvas>
 <script src="arten.js"></script>
 <script src="core.js"></script>
+<script src="welten/riff.js"></script>
 <script>
-	const aq = new Aquarium(document.getElementById('becken'), { wasser: 'riff', stunde: 14 });
+	const aq = new Aquarium(document.getElementById('becken'), { welt: 'riff', stunde: 14 });
 	aq.on('gefressen', e => console.log(e.art));
 </script>
 ```
+
+Mindestens eine Lebenswelt muss geladen sein, immer nach `core.js`.
 
 Alle Optionen mit Standardwerten und Grenzen stehen am Anfang von `core.js` (`STANDARD`, `GRENZEN`, `AUSWAHL`). `aq.setOptionen({ … })` ändert sie im laufenden Betrieb, `aq.destroy()` räumt auf.
 
@@ -116,9 +130,11 @@ Für eigene Aufnahmen legt die Option `groesse: [1920, 1080, 2]` eine feste Bild
 
 ### Erweitern
 
-Eine neue Fischart ist ein weiterer Eintrag in `arten.js`: Figur nach rechts, gleich lange Farbzeilen, Palette und ein paar Werte für Tempo, Tiefe und Verhalten.
+Eine neue Tierart ist ein weiterer Eintrag unter `tiere` in einer Datei aus `welten/`: Figur nach rechts, gleich lange Farbzeilen, Palette und ein paar Werte für Tempo, Tiefe und Verhalten. Was die Werte bedeuten, steht am Anfang von `arten.js`.
 
-Eine neue Szene der Vorführung ist ein weiterer Eintrag in `SZENEN` in `vorfuehrung.js`: Name, Dauer, Blende und die Optionen, zu denen übergeblendet wird. Für Videos über 3 Minuten braucht sie zusätzlich Werte in `strecken()`.
+Eine neue Lebenswelt ist eine eigene Datei, die sich mit `Aquarium.welt('name', …)` anmeldet und in den HTML-Seiten nach `core.js` eingebunden wird. Auswahl, Vorführung und Bildschirmschoner finden sie dann von selbst.
+
+Szenen der Vorführung stehen unter `szenen` in der jeweiligen Welt: Name, Dauer, Blende und die Optionen, zu denen übergeblendet wird. Unter `lang` stehen die Werte für Videos über 3 Minuten und den Bildschirmschoner.
 
 ### Eigenes Impressum
 

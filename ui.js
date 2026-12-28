@@ -20,7 +20,7 @@
 
 	const pz = v => Math.round(v * 100) + ' %';
 	const uhr = v => { const m = Math.round(v * 60) % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-	const { FISCHE, FREMDKOERPER } = AquariumArten;
+	const { WELTEN, FISCHE, FREMDKOERPER } = AquariumArten;
 
 	/** baut den Impressum-Dialog aus impressum.js, sofern die Datei vorhanden ist */
 	function impressum() {
@@ -54,13 +54,14 @@
 		},
 		umgebung: {
 			titel: 'Umgebung', zeichen: '~~', taste: 'u', teile: [
+				['wahl', 'welt', 'Lebenswelt', Object.fromEntries(Object.values(WELTEN).map(w => [w.id, w.name]))],
 				['wahl', 'tagmodus', 'Tageslicht', { manuell: 'von Hand', uhr: 'nach Uhrzeit', zyklus: 'Zeitraffer' }],
 				['regler', 'stunde', 'Tageszeit', .25, uhr],
 				['schalter', 'lampe', 'Lampe'],
 				['regler', 'lampeHell', 'Lampenhelligkeit', .05, pz],
 				['regler', 'lampeBreite', 'Lichtkegel', .05, pz],
 				['farbe', 'lampeFarbe', 'Lampenfarbe'],
-				['wahl', 'wasser', 'Wasser', { klar: 'Klar', riff: 'Riff', schwarzwasser: 'Schwarzwasser', monitor: 'Grüner Monitor' }],
+				['wahl', 'wasser', 'Wasser', { klar: 'Klar', riff: 'Türkis', schwarzwasser: 'Schwarzwasser', monitor: 'Grüner Monitor' }],
 				['regler', 'truebung', 'Trübung', .05, pz],
 				['regler', 'stroemung', 'Strömung', .05, pz],
 				['regler', 'blasen', 'Luftblasen', .05, pz],
@@ -77,9 +78,9 @@
 				['regler', 'abstand', 'Abstand', .1, pz],
 				['regler', 'scheu', 'Scheu', .1, pz],
 				['regler', 'neugier', 'Neugier', .1, pz],
-				['regler', 'revier', 'Revier des Kampffischs', .1, pz],
+				['regler', 'revier', 'Revierverhalten', .1, pz],
 				['regler', 'eingewoehnung', 'Eingewöhnung', 5, v => v + ' s'],
-				['schalter', 'raeuber', 'Raubbarsch im Becken'],
+				['schalter', 'raeuber', 'Raubfisch im Becken'],
 				['knoepfe', [['Neuling einsetzen', () => neuling()]]]
 			]
 		},
@@ -126,7 +127,9 @@
 
 	const el = (name, eig = {}, ...kinder) => { const e = Object.assign(document.createElement(name), eig); e.append(...kinder); return e; };
 	const abgleich = [];
-	let art = 'neon';
+	// was man einsetzen kann: alles außer Tieren, die in einer Höhle wohnen
+	const arten = () => Object.entries(aq.welt.tiere).filter(([, a]) => !a.hoehle), raubfisch = () => Object.keys(aq.welt.tiere).find(k => FISCHE[k].raeuber);
+	let art = arten()[0][0];
 
 	function teil([typ, k, titel, extra, format]) {
 		if (typ === 'zahl') {
@@ -152,7 +155,7 @@
 		}
 		if (typ === 'verlauf') {
 			const kurve = el('pre', { className: 'verlauf', ariaHidden: 'true' }), zahl = el('p', { className: 'zahl' });
-			const zeig = () => { if (aq.pop && !kurve.closest('[hidden]')) { kurve.innerHTML = diagramm(aq.verlauf); const n = r => aq.fische.filter(f => !f.geht && (r ? f.a.raeuber : f.a.beute)).length; zahl.textContent = `o ${n(0)} Beutefische, X ${n(1)} Raubbarsche, Algen ${Math.round(aq.algenAnteil * 100)} %`; } };
+			const zeig = () => { if (aq.pop && !kurve.closest('[hidden]')) { kurve.innerHTML = diagramm(aq.verlauf); const n = r => aq.fische.filter(f => !f.geht && (r ? f.a.raeuber : f.a.beute)).length; zahl.textContent = `o ${n(0)} Beutefische, X ${n(1)} Räuber, Algen ${Math.round(aq.algenAnteil * 100)} %`; } };
 			setInterval(zeig, 1000);
 			return el('div', {}, kurve, zahl);
 		}
@@ -188,7 +191,8 @@
 		}));
 		const dinge = el('select', { ariaLabel: 'Gegenstand' }, ...Object.entries(FREMDKOERPER).map(([v, a]) => el('option', { value: v, textContent: a.name })));
 		dinge.oninput = () => aq.setOptionen({ koerper: dinge.value, werkzeug: 'einwerfen' });
-		const fische = el('select', { ariaLabel: 'Fischart' }, ...Object.entries(FISCHE).map(([v, a]) => el('option', { value: v, textContent: a.name })));
+		const fische = el('select', { ariaLabel: 'Fischart' }, ...arten().map(([v, a]) => el('option', { value: v, textContent: a.name })));
+		aq.on('welt', () => { art = arten()[0][0]; fische.replaceChildren(...arten().map(([v, a]) => el('option', { value: v, textContent: a.name }))); });
 		fische.oninput = () => { art = fische.value; };
 		abgleich.push(o => { dinge.value = o.koerper; });
 		return [leiste, el('div', { className: 'unter' }, el('div', { className: 'zeile' }, 'Gegenstand', dinge), el('div', { className: 'zeile' }, fische, el('button', { type: 'button', textContent: 'Einsetzen', title: 'Fisch einsetzen (N)', onclick: () => neuling() })))];
@@ -239,7 +243,9 @@
 	let ht;
 	function hinweis(text) { const h = $('hinweis'); h.textContent = text; h.classList.add('an'); clearTimeout(ht); ht = setTimeout(() => h.classList.remove('an'), 1700); }
 	function werkzeug(w) { aq.setOptionen({ werkzeug: w }); hinweis(WERKZEUG[w][0] + ': ' + WERKZEUG[w][3]); }
-	function neuling(a = art) { aq.einsetzen(a); hinweis(FISCHE[a].name + ' eingesetzt'); }
+	function neuling(a = art) { const gast = FISCHE[a].gast, da = aq.einsetzen(a); hinweis(FISCHE[a].name + (gast ? da ? ' zieht vorbei' : ' ist schon unterwegs' : ' eingesetzt')); }
+	function weltWechseln() { const l = Object.keys(WELTEN); aq.setOptionen({ welt: l[(l.indexOf(aq.o.welt) + 1) % l.length] }); }
+	aq.on('welt', e => { if (!vf.laeuft) hinweis('Lebenswelt: ' + e.name); });
 	aq.on('modus', e => { if (vf.laeuft) return; hinweis(e.modus === 'pflege' ? 'Pflegemodus' : 'Unterhaltung'); if (e.modus === 'pflege' && !offen.includes('modus') && !schmal.matches && menue) { offen.push('modus'); zeigen(); } });
 	function vorfuehren() {
 		if (vf.laeuft) return vf.beenden();
@@ -270,7 +276,8 @@
 		['Becken', [
 			[['t'], 'Tag / Nacht', tagNacht],
 			[['d'], 'Lampe an / aus', lampe],
-			[['r'], 'Raubbarsch rein / raus', () => { if (aq.o.modus === 'pflege') return neuling('barsch'); aq.setOptionen({ raeuber: !aq.o.raeuber }); hinweis(aq.o.raeuber ? 'Raubbarsch kommt' : 'Raubbarsch geht'); }],
+			[['i'], 'Lebenswelt wechseln', weltWechseln],
+			[['r'], 'Raubfisch rein / raus', () => { const r = raubfisch(); if (!r) return; if (aq.o.modus === 'pflege') return neuling(r); aq.setOptionen({ raeuber: !aq.o.raeuber }); hinweis(FISCHE[r].name + (aq.o.raeuber ? ' kommt' : ' geht')); }],
 			[['c'], 'Modus wechseln: Unterhaltung / Pflege', () => aq.setOptionen({ modus: aq.o.modus === 'pflege' ? 'unterhaltung' : 'pflege' })],
 			[['a'], 'Vorführung: Szenen wechseln von selbst', () => vorfuehren()],
 			[['y'], 'Bildschirmschoner öffnen, Esc führt zurück', schoner],
