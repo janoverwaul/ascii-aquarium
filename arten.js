@@ -30,7 +30,10 @@
 	 *   breite     Spalten je Pflanzenplatz, Standard 6
 	 *   huegel     Höhe der Dünen, Standard 1
 	 *   fuelle     Anteil der Fläche, den Tiere belegen dürfen, Standard .05
-	 *   dicht      Faktor auf den Bewuchs, truebe = Faktor auf die Trübung, beide Standard 1
+	 *   sonne      Faktor auf das Tageslicht, Standard 1; unter .5 schläft nachts niemand
+	 *   oberflaeche  false = man sieht keine Wasseroberfläche, schnee = Meeresschnee rieselt (0–1)
+	 *   wahrzeichen  eine große Deko, die genau einmal im Becken steht, siehe tiefsee.js
+	 *   dicht      Faktor auf den Bewuchs, dekodicht = auf die Deko, truebe = Faktor auf die Trübung, alle Standard 1
 	 *
 	 * Tier: Figur nach rechts, zu jeder Bildzeile eine gleich lange Farbzeile, Buchstaben aus palette()
 	 *   dichte     Tiere je 1000 Zeichenzellen (mal Besatz-Regler), min/max begrenzen
@@ -55,7 +58,12 @@
 	 *   atmet      holt ab und zu Luft an der Oberfläche
 	 *   tarnt      nimmt die Farbe der Umgebung an, stößt bei Schreck Tinte aus
 	 *   gast       kommt selten und zieht hinten vorbei; ab = nötige Spalten, bildKlein = Ersatz in schmalen Becken
+	 *              oft = Häufigkeit, vorn = vor den Pflanzen, schlagweite = Schwanzschlag, atem = Luftblasen alle … s,
+	 *              strahl = Scheinwerfer [Spalte, Zeile, Weite in px, Kraft], rast = hält unterwegs einmal an
 	 *   leuchtet   Farbe des eigenen Lichts
+	 *   laterne    Lichtpunkt an der Figur [Spalte, Zeile, Radius in px, Farbe]; lockt = zieht Kleintiere an
+	 *   glueht     Farbbuchstaben, die im Dunkeln selbst leuchten; schillert = Buchstaben, die die Farbe wechseln
+	 *   wellig     schlängelt stärker
 	 *
 	 * Pflanze
 	 *   haeufig    Anteil an den Standorten
@@ -92,7 +100,7 @@
 
 	/** meldet eine Lebenswelt an; def ist ein Objekt oder eine Funktion, die es liefert */
 	function welt(id, def) {
-		const w = Object.assign({ name: id, wasser: 'klar', breite: 6, huegel: 1, fuelle: .05, dicht: 1, truebe: 1, tiere: {}, pflanzen: {}, deko: {}, szenen: [] }, typeof def === 'function' ? def({ zufall, hsl }) : def, { id });
+		const w = Object.assign({ name: id, wasser: 'klar', breite: 6, huegel: 1, fuelle: .05, dicht: 1, dekodicht: 1, truebe: 1, sonne: 1, oberflaeche: true, schnee: 0, wahrzeichen: null, tiere: {}, pflanzen: {}, deko: {}, szenen: [] }, typeof def === 'function' ? def({ zufall, hsl }) : def, { id });
 		for (const [art, a] of Object.entries(w.tiere)) {
 			if (FISCHE[art] && FISCHE[art].welt !== id) { console.warn(`[Aquarium] Tierart "${art}" gibt es schon in "${FISCHE[art].welt}"`); delete w.tiere[art]; continue; }
 			a.welt = id;
@@ -103,7 +111,7 @@
 			if (a.bildAb) a.figAb = figur(a.bildAb, a.farbeAb);
 			FISCHE[art] = a;
 		}
-		for (const d of Object.values(w.deko)) d.fig = figur(d.bild, d.farbzeilen);
+		for (const d of [...Object.values(w.deko), ...(w.wahrzeichen ? [w.wahrzeichen] : [])]) { d.fig = figur(d.bild, d.farbzeilen); if (d.bildKlein) d.figKlein = figur(d.bildKlein); }
 		WELTEN[id] = w;
 		return w;
 	}

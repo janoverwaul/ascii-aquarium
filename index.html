@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ASCII-Aquarium</title>
-<meta name="claude:search" content="Interaktives ASCII-Aquarium im ganzen Browserfenster: farbige Fische aus Textzeichen, wachsende Pflanzen, verschiebbare Lampe, Tag und Nacht. Man kann streicheln, füttern, klopfen, jagen, locken, Dinge einwerfen, Algen von der Scheibe putzen und Schwarmverhalten per Regler ändern. Zwei Lebenswelten, Süßwasser und Korallenriff mit Wal. Zwei Modi: Unterhaltung pflegt sich selbst, im Pflegemodus gibt es Räuber-Beute-Zyklen, welkende Pflanzen und Algen. Verwandt mit asciiquarium, fish tank, boids.">
+<meta name="claude:search" content="Interaktives ASCII-Aquarium im ganzen Browserfenster: farbige Fische aus Textzeichen, wachsende Pflanzen, verschiebbare Lampe, Tag und Nacht. Man kann streicheln, füttern, klopfen, jagen, locken, Dinge einwerfen, Algen von der Scheibe putzen und Schwarmverhalten per Regler ändern. Drei Lebenswelten: Süßwasser, Korallenriff mit Wal und Taucher, Tiefsee mit Anglerfisch und Schiffswrack. Zwei Modi: Unterhaltung pflegt sich selbst, im Pflegemodus gibt es Räuber-Beute-Zyklen, welkende Pflanzen und Algen. Verwandt mit asciiquarium, fish tank, boids.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a3040'/%3E%3Cpath d='M6 10l6 6-6 6M27 16c-4-7-11-7-15 0 4 7 11 7 15 0z' fill='none' stroke='%23ff8a5c' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='21' cy='15' r='1.6' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -38,7 +38,7 @@
 		<li><a href="https://github.com/lmas/akvarium" target="_blank" rel="noopener">akvarium</a> von lmas <small>GPL-3.0</small><br>Fischschwarm nach den Boids-Regeln</li>
 	</ul>
 	<p>Das Schwarmverhalten folgt dem Boids-Modell von <a href="https://www.red3d.com/cwr/boids/" target="_blank" rel="noopener">Craig Reynolds</a> (1986).</p>
-	<p>ASCII-Aquarium <span id="version">0.6.1</span>, © 2026 Jan Overwaul, MIT-Lizenz. Einstellungen bleiben nur in deinem Browser gespeichert, es werden keine Daten übertragen.</p>
+	<p>ASCII-Aquarium <span id="version">0.7.0</span>, © 2026 Jan Overwaul, MIT-Lizenz. Einstellungen bleiben nur in deinem Browser gespeichert, es werden keine Daten übertragen.</p>
 </dialog>
 
 <!-- optional: Betreiberangaben. Fehlt die Datei, gibt es keinen Impressum-Knopf. -->
@@ -47,6 +47,7 @@
 <script src="core.js"></script>
 <script src="welten/suesswasser.js"></script>
 <script src="welten/riff.js"></script>
+<script src="welten/tiefsee.js"></script>
 <script src="vorfuehrung.js"></script>
 <script src="ui.js"></script>
 </body>

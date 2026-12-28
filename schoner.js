@@ -5,7 +5,7 @@
  *   becken=getrennt|verbund   jedes Fenster für sich, oder Fische schwimmen zwischen den Fenstern
  *   platz=0                   Reihenfolge im Verbund, 0 = ganz links; ohne Angabe nach Lage der Fenster
  *   licht=szenen|uhr          wechselnde Szenen, oder Tageslicht nach der Uhr
- *   welt=riff                 immer diese Lebenswelt statt aller im Wechsel (suesswasser, riff)
+ *   welt=riff                 immer diese Lebenswelt statt aller im Wechsel (suesswasser, riff, tiefsee)
  *   bilder=30                 höchstens so viele Bilder je Sekunde (10 bis 144)
  *
  * (c) 2026 Jan Overwaul – MIT

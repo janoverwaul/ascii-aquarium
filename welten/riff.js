@@ -123,6 +123,14 @@ Aquarium.welt('riff', ({ zufall, hsl }) => ({
 			farbe: ['            kk           ', 'aa      aaaaaaaaaa       ', ' aaaaaaaaaaaaaaaaaaaaaa  ', ' aaaaabbbbbbbbbbbsssbbwaa', 'aaaaaabbbbbbbbbbbbbbbbbb ', '            aaaa         '],
 			palette: () => ({ a: [150, 175, 205], b: [220, 230, 235], s: [105, 125, 155], k: [70, 80, 105], w: [255, 245, 190] })
 		},
+		taucher: {
+			name: 'Taucher', gast: true, oft: 1.4, ab: 0, vorn: true, schlagweite: 0, schlag: 4.5, rast: 7, atem: 3.4, dichte: 0, min: 0, max: 0, tempo: 32, band: [.25, .6],
+			schwarm: 0, scheu: 0, neugier: 0, glueht: 'm', strahl: [20, 4, 380, 1.4],
+			bild: ['           .======.      ', '           (______) .--. ', '\\__..-=::::::::::::([o]) ', "/  `-=::::::.---.::`--'  ", '              `--\\_==    '],
+			bild2: ['           .======.      ', '           (______) .--. ', ' __..-=::::::::::::([o]) ', "\\_ `-=::::::.---.::`--'  ", '              `--\\_==    '],
+			farbe: ['yyyyyyyyyyyyyyyyyyyyyyyyy', 'yyyyyyyyyyyyyyyyyyyaaaaaa', 'fffaaaaaaaaaaaaaaaammmmma', 'fffaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaahhaaaa'],
+			palette: () => ({ a: [120, 150, 185], y: [255, 210, 70], f: [255, 130, 70], m: [190, 245, 255], h: [240, 200, 170] })
+		},
 		wal: {
 			name: 'Buckelwal', gast: true, ab: 105, dichte: 0, min: 0, max: 0, tempo: 34, band: [.12, .4],
 			schwarm: 0, scheu: 0, neugier: 0,
@@ -192,7 +200,7 @@ Aquarium.welt('riff', ({ zufall, hsl }) => ({
 		},
 		{
 			name: 'Riff am Abend', dauer: 11, blende: 5, ein: { stunde: 42.9, stroemung: .8, lampeFarbe: '#ff9a50', lampeHell: 1.2, lampeX: .74, lampeBreite: .7, raeuber: true },
-			lang: { dauer: 90, blende: 35, ereignisse: [[38, a => a.fuettern(a.W * .65, a.oben, 9)]] }
+			lang: { dauer: 90, blende: 35, ereignisse: [[15, a => a.gast('taucher')], [55, a => a.fuettern(a.W * .65, a.oben, 9)]] }
 		},
 		{
 			name: 'Riff bei Nacht', dauer: 13, blende: 5, ein: { stunde: 47, stroemung: .3, blasen: .3, lampeFarbe: '#6a6cff', lampeHell: .4, lampeX: .5, lampeBreite: 1, leuchten: .8, raeuber: true },

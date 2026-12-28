@@ -61,7 +61,7 @@
 				['regler', 'lampeHell', 'Lampenhelligkeit', .05, pz],
 				['regler', 'lampeBreite', 'Lichtkegel', .05, pz],
 				['farbe', 'lampeFarbe', 'Lampenfarbe'],
-				['wahl', 'wasser', 'Wasser', { klar: 'Klar', riff: 'Türkis', schwarzwasser: 'Schwarzwasser', monitor: 'Grüner Monitor' }],
+				['wahl', 'wasser', 'Wasser', { klar: 'Klar', riff: 'Türkis', schwarzwasser: 'Schwarzwasser', tiefsee: 'Tiefsee', monitor: 'Grüner Monitor' }],
 				['regler', 'truebung', 'Trübung', .05, pz],
 				['regler', 'stroemung', 'Strömung', .05, pz],
 				['regler', 'blasen', 'Luftblasen', .05, pz],

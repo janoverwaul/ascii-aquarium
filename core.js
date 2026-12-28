@@ -1,5 +1,5 @@
 /*!
- * core.js – Kern des ASCII-Aquariums, Version 0.6.1
+ * core.js – Kern des ASCII-Aquariums, Version 0.7.0
  * Simulation, Licht und Zeichnen auf einem Canvas, ohne Abhängigkeiten.
  *
  *   <script src="arten.js"></script>
@@ -15,8 +15,8 @@
 (function (global) {
 	'use strict';
 
-	const { WELTEN, FISCHE, FREMDKOERPER } = global.AquariumArten;
-	const VERSION = '0.6.1';
+	const { WELTEN, FISCHE, FREMDKOERPER, hsl } = global.AquariumArten;
+	const VERSION = '0.7.0';
 
 	const STANDARD = {
 		// Modus: 'unterhaltung' pflegt sich selbst, 'pflege' lebt, stirbt und veralgt
@@ -43,12 +43,13 @@
 		zusammenhalt: [0, 3], ausrichtung: [0, 3], abstand: [0, 3], scheu: [0, 2], neugier: [0, 2], revier: [0, 2], eingewoehnung: [5, 180]
 	};
 	const WERKZEUGE = ['streicheln', 'fuettern', 'klopfen', 'jagen', 'locken', 'einwerfen', 'kescher', 'putzen'];
-	const AUSWAHL = { modus: ['unterhaltung', 'pflege'], tagmodus: ['manuell', 'uhr', 'zyklus'], wasser: ['klar', 'riff', 'schwarzwasser', 'monitor'], werkzeug: WERKZEUGE, koerper: Object.keys(FREMDKOERPER) };
+	const AUSWAHL = { modus: ['unterhaltung', 'pflege'], tagmodus: ['manuell', 'uhr', 'zyklus'], wasser: ['klar', 'riff', 'schwarzwasser', 'tiefsee', 'monitor'], werkzeug: WERKZEUGE, koerper: Object.keys(FREMDKOERPER) };
 
 	const WASSER = {
 		klar:          { oben: [70, 185, 215], unten: [16, 62, 120], sand: [225, 195, 140] },
 		riff:          { oben: [50, 205, 215], unten: [44, 40, 140], sand: [245, 222, 185] },
 		schwarzwasser: { oben: [205, 145, 65], unten: [70, 34, 18], sand: [165, 125, 85] },
+		tiefsee:       { oben: [40, 104, 175], unten: [22, 38, 105], sand: [165, 165, 190] },
 		monitor:       { oben: [110, 190, 120], unten: [30, 80, 45], sand: [190, 210, 170], mono: true }
 	};
 
@@ -123,6 +124,15 @@
 				const mitte = (k - (m - 1) / 2) * 4 + Math.round(z(k + 9) - .5), h = Math.max(1, Math.round(n * (.5 + .5 * z(k + 3))));
 				for (let y = 0; y < h; y++) l.push([mitte - 1, y, '|', .25 + .4 * y / n], [mitte, y, z(k * 11 + y) > .5 ? ':' : '.', .05 + .2 * y / n], [mitte + 1, y, '|', .4 + .5 * y / n]);
 				l.push([mitte - 1, h, '(', 1], [mitte, h, '_', .9], [mitte + 1, h, ')', 1]);
+			}
+			return l;
+		},
+		wuermer(n, z) {
+			const l = [], m = 5 + Math.round(z(1) * 3);
+			for (let k = 0; k < m; k++) {
+				const x = Math.round((k - (m - 1) / 2) * 1.8), h = Math.max(1, Math.round(n * (.5 + .5 * z(k + 3)))), ph = z(k + 20) * 2;
+				for (let y = 0; y < h; y++) l.push([x, y, z(k * 11 + y) > .8 ? ':' : '|', .02, y / n, ph]);
+				l.push([x, h, '@', 1, 1, ph], [x, h + 1, z(k + 30) > .5 ? '*' : '"', 1.1, 1, ph]);
 			}
 			return l;
 		},
@@ -333,10 +343,21 @@
 					});
 					plaetze.set(i, p);
 				}
-				const deko = i % 4 === 2 && p.los2 < this.o.deko;
+				const deko = i % 4 === 2 && p.los2 < this.o.deko * welt.dekodicht;
 				if (deko) this.dekos.push(p);
 				// vor einer Höhle wächst nichts
 				if (p.los < this.o.bewuchs * welt.dicht && !(deko && p.D.hoehle)) this.pflanzen.push(p);
+			}
+			// das Wahrzeichen steht einmal im Becken und braucht Platz um sich
+			const D = welt.wahrzeichen;
+			this.wrack = null;
+			if (D && this.o.deko > .05 && this.cols > 40) {
+				const fig = this.cols < D.ab ? D.figKlein : D.fig, x = Math.round(this.cols * (.42 + hash(this.o.versatz, 77) * .24)), halb = fig.b / 2 - 2;
+				const frei = p => Math.abs(p.x - x) > halb;
+				this.dekos = this.dekos.filter(p => Math.abs(p.x - x) > halb + p.D.fig.b / 2);
+				this.pflanzen = this.pflanzen.filter(frei);
+				this.wrack = { x, D: Object.assign({}, D, { fig }) };
+				this.dekos.push(this.wrack);
 			}
 		}
 
@@ -455,14 +476,14 @@
 		/** lässt einen seltenen Gast hinten vorbeiziehen; ohne Angabe irgendeinen dieser Welt */
 		gast(art, seite = 0, tief) {
 			const alle = Object.keys(this.welt.tiere).filter(k => FISCHE[k].gast);
-			art = art || alle[Math.random() * alle.length | 0];
+			if (!art) { let w = Math.random() * alle.reduce((s, k) => s + (FISCHE[k].oft || 1), 0); art = alle.find(k => (w -= FISCHE[k].oft || 1) < 0); }
 			if (!alle.includes(art) || this.gaeste.length) return null;
 			const a = FISCHE[art], fig = this.cols < a.ab && a.figKlein || a.fig;
 			// im Verbund startet er ganz links und zieht durch alle Becken
 			const vb = this.verbund;
 			if (!seite && vb && vb.links) return null;
 			const r = seite || (vb && vb.rechts || Math.random() < .5 ? 1 : -1), halb = fig.b * this.cw / 2;
-			const g = { art, a, fig, pal: a.palette(), r, x: r > 0 ? -halb : this.W + halb, tief: tief ?? zf(...a.band), ph: zf(0, 6), da: 1 };
+			const g = { art, a, fig, pal: a.palette(), r, x: r > 0 ? -halb : this.W + halb, tief: tief ?? zf(...a.band), ph: zf(0, 6), da: 1, rastX: a.rast ? zf(.3, .7) * this.W : null, rast: 0 };
 			this.gaeste.push(g);
 			this._melden('gast', { art, name: a.name });
 			return g;
@@ -473,7 +494,16 @@
 			if (this._gT < 0) { this._gT = zf(150, 420); this.gast(); }
 			for (const g of this.gaeste) {
 				const halb = g.fig.b * this.cw / 2;
-				g.x += g.r * g.a.tempo * dt;
+				const a = g.a;
+				if (g.rastX !== null && (g.x - g.rastX) * g.r > 0) { g.rastX = null; g.rast = a.rast; }
+				g.rast = Math.max(0, g.rast - dt);
+				g.v = (g.v ?? a.tempo) + ((g.rast ? 0 : a.tempo) - (g.v ?? a.tempo)) * Math.min(1, dt * 1.5);
+				g.x += g.r * g.v * dt;
+				if (a.atem && (g.luft = (g.luft ?? 1) - dt) < 0) {
+					const [gx, gy] = this._gastOrt(g), kopf = a.vorn && !a.strahl ? g.fig.b * .36 : 0;
+					g.luft = a.atem * zf(.7, 1.3);
+					for (let k = a.atem > 1 ? 5 : 1; k--;) this._blase(gx + g.r * kopf * this.cw + zf(-6, 6), gy - g.fig.h * this.ch * .3 + zf(-8, 4), k > 2);
+				}
 				// andere Welt: er löst sich im Dunst auf
 				if (g.a.welt !== this.o.welt) g.da -= dt / 2;
 				const nase = g.x + g.r * halb;
@@ -491,7 +521,8 @@
 
 		/** nur der Umriss, durchsichtig, hinter Wasser und Pflanzen; frei zwischen den Zellen, damit er ruhig gleitet */
 		_gastMalen(g) {
-			const { cw, ch, t, ctx } = this, fig = g.fig, z = g.r > 0 ? fig.rechts : fig.links;
+			const { cw, ch, t, ctx } = this, A = g.a, fig = A.fig2 && g.fig === A.fig && Math.sin(t * (A.schlag || 4) * (g.rast ? .3 : 1) + g.ph) > 0 ? A.fig2 : g.fig;
+			const z = g.r > 0 ? fig.rechts : fig.links, farben = g.r > 0 ? fig.fr : fig.fl, weit = A.schlagweite ?? 1.5;
 			const [mx, my] = this._gastOrt(g), x0 = mx - fig.b * cw / 2, y0 = my - fig.h * ch / 2;
 			this._schrift(1);
 			ctx.globalAlpha = kl(g.da, 0, 1);
@@ -499,8 +530,8 @@
 				const px = x0 + (x + .5) * cw;
 				if (px < -cw || px > this.W + cw) continue;
 				// der Rumpf bleibt ruhig, nur zum Schwanz hin schlägt er weich auf und ab
-				const hinten = Math.max(0, (g.r > 0 ? 1 - (x + .5) / fig.b : (x + .5) / fig.b) - .4) / .6, hub = Math.sin(t * 1.1 + g.ph - hinten * .8) * ch * 1.5 * hinten * hinten;
-				for (let y = 0; y < fig.h; y++) if (z[y][x] !== ' ') { const py = y0 + (y + .5) * ch + hub; this._glyph(z[y][x], px, py, g.pal.a, this._lichtBei(px, py), .3); }
+				const hinten = Math.max(0, (g.r > 0 ? 1 - (x + .5) / fig.b : (x + .5) / fig.b) - .4) / .6, hub = Math.sin(t * 1.1 + g.ph - hinten * .8) * ch * weit * hinten * hinten;
+				for (let y = 0; y < fig.h; y++) if (z[y][x] !== ' ') { const py = y0 + (y + .5) * ch + hub; const k = farben[y][x]; this._glyph(z[y][x], px, py, g.pal[k] || g.pal.a, this._lichtBei(px, py), A.glueht && A.glueht.includes(k) ? .9 : .3); }
 			}
 			ctx.globalAlpha = 1;
 		}
@@ -652,7 +683,8 @@
 			if (o.lampe && this._warLampe === false && this.tag < .3) for (const f of this.fische) if (!f.a.qualle) f.angst = Math.max(f.angst, .7 * f.a.scheu * o.scheu);
 			this._warLampe = o.lampe;
 			this._wasser(dt);
-			this.dunkel = 1 - Math.max(this.tag, this.lampeAn * Math.min(1, o.lampeHell) * .75);
+			this.sonne = this.tag * this.tiefe;
+			this.dunkel = 1 - Math.max(this.sonne, this.lampeAn * Math.min(1, o.lampeHell) * .75);
 		}
 
 		/** aktuelle Wasserfarben; ein Wechsel wird weich überblendet */
@@ -661,15 +693,18 @@
 			if (!this.pal) this.pal = { oben: [...z.oben], unten: [...z.unten], sand: [...z.sand], mono: 0 };
 			for (const k of ['oben', 'unten', 'sand']) for (let i = 0; i < 3; i++) this.pal[k][i] += (z[k][i] - this.pal[k][i]) * q;
 			this.truebe = this.truebe === undefined ? this.welt.truebe : this.truebe + (this.welt.truebe - this.truebe) * q;
+			this.tiefe = this.tiefe === undefined ? this.welt.sonne : this.tiefe + (this.welt.sonne - this.tiefe) * q;
 			this.pal.mono += ((z.mono ? 1 : 0) - this.pal.mono) * q;
 			if (this.pal.mono < .004) this.pal.mono = 0;
 		}
 
 		_licht() {
-			const { cols, rows, L, strahl, o, tag, t, cw, ch, dach } = this;
+			const { cols, rows, L, strahl, o, sonne: tag, t, cw, ch, dach } = this;
 			const daemmer = 4 * tag * (1 - tag), lp = this.lampeAn * o.lampeHell, lf = hexRgb(o.lampeFarbe).map(v => v / 255);
 			const lx = o.lampeX * this.W, tr = o.truebung * this.truebe, str = .3 + o.stroemung;
 			const tr0 = 1, tg0 = 1 - daemmer * .22, tb0 = 1 - daemmer * .45;
+			// in der Tiefsee bleibt ein schwacher blauer Schimmer
+			const g0 = 1 - this.tiefe;
 			let i = 0, j = 0;
 			for (let y = 0; y < rows; y++) {
 				const tief = kl((y * ch - this.oben) / (this.unten - this.oben), 0, 1.15);
@@ -685,15 +720,19 @@
 					const schatten = y > dach[x] ? .62 : 1;
 					const d = tag * dk * (.7 + st * 1.4) * schatten;
 					const la = lp * lk * kegel * (1 + st * .9) * schatten;
-					L[j] = .055 + .02 * tag + d * tr0 + la * lf[0];
-					L[j + 1] = .075 + .03 * tag + d * tg0 + la * lf[1];
-					L[j + 2] = .14 + .02 * tag + d * tb0 + la * lf[2];
+					L[j] = .055 + .02 * g0 + .02 * tag + d * tr0 + la * lf[0];
+					L[j + 1] = .075 + .045 * g0 + .03 * tag + d * tg0 + la * lf[1];
+					L[j + 2] = .14 + .09 * g0 + .02 * tag + d * tb0 + la * lf[2];
 					strahl[i] = st * (tag * dk * 1.1 + lp * lk * kegel) * schatten + kegel * lp * lk * .13;
 				}
 			}
 			// Leuchtende Tiere, nachts schimmernde Korallen, Druckwellen
 			if (this.dunkel > .3) for (const p of this.pflanzen) if (p.P.glut) this._punktlicht(p.x * cw, this._bodenY(p.x * cw) - ch * 2.5, 62, p.farben[1], (this.dunkel - .3) * p.P.glut * this.bau);
-			for (const f of this.fische) if (f.a.leuchtet) this._punktlicht(f.x, f.y, 95, f.a.leuchtet, .1 + this.dunkel * .75);
+			for (const f of this.fische) {
+				if (f.a.leuchtet) this._punktlicht(f.x, f.y, 95, f.a.leuchtet, (.1 + this.dunkel * .75) * (f.klar ?? 1));
+				if (f.a.laterne) { const [x, y, r, farbe] = f.a.laterne, g = f.a.fig; this._punktlicht(f.x + f.dreh * (x + .5 - g.b / 2) * cw * f.z, f.y + (y - (g.h - 1) / 2) * ch * f.z, r, farbe, (.5 + this.dunkel * .7) * (.8 + .2 * Math.sin(t * 2.3 + f.ph * .1)) * Math.max(0, f.klar ?? 1)); }
+			}
+			for (const g of this.gaeste) if (g.a.strahl) this._scheinwerfer(g);
 			for (const w of this.wellen) this._ring(w);
 		}
 
@@ -705,6 +744,23 @@
 					if (q <= 0) continue;
 					const j = (y * cols + x) * 3, k = q * q * kraft / 255;
 					L[j] += farbe[0] * k; L[j + 1] += farbe[1] * k; L[j + 2] += farbe[2] * k;
+				}
+		}
+
+		/** Lichtkegel vor einem Gast, schwenkt langsam */
+		_scheinwerfer(g) {
+			const { cw, ch, cols, rows, L, strahl } = this, [sx, sy, weit, kraft] = g.a.strahl, [gx, gy] = this._gastOrt(g);
+			const px = gx + g.r * (sx + .5 - g.fig.b / 2) * cw, py = gy + (sy + .5 - g.fig.h / 2) * ch, w = .34 + Math.sin(this.t * .45 + g.ph) * .24, k = kraft * this.dunkel * g.da;
+			if (k < .03) return;
+			const cx = Math.cos(w) * g.r, cy = Math.sin(w), x0 = g.r > 0 ? px : px - weit, x1 = g.r > 0 ? px + weit : px;
+			for (let y = Math.max(0, Math.floor((py - weit * .5) / ch)); y < Math.min(rows, (py + weit * .75) / ch); y++)
+				for (let x = Math.max(0, Math.floor(x0 / cw)); x < Math.min(cols, x1 / cw); x++) {
+					const dx = x * cw - px, dy = y * ch - py, vor = dx * cx + dy * cy;
+					if (vor <= 0 || vor > weit) continue;
+					const q = Math.abs(dx * cy - dy * cx) / (vor * .34 + 9);
+					if (q >= 1) continue;
+					const i = y * cols + x, h = (1 - q * q) * (1 - vor / weit) * k;
+					L[i * 3] += h * .95; L[i * 3 + 1] += h; L[i * 3 + 2] += h * .92; strahl[i] += h * .22;
 				}
 		}
 
@@ -763,6 +819,12 @@
 				const st = Math.floor(this.t / 7) % 2 ? .78 : .74;
 				this._blase(this.W * st + zf(-3, 3), this._bodenY(this.W * st));
 			}
+			// Schwarze Raucher
+			if (this.bau > .9) for (const p of this.dekos) if (p.D.rauch && Math.random() < dt * 5 && this.blasen.length < 150)
+				this.blasen.push({ x: Math.round(p.x) * this.cw + zf(-5, 5), y: this._bodenY(p.x * this.cw) - (p.D.fig.h - 1) * this.ch, v: zf(22, 36), ph: zf(0, 6), c: '%@#&'[Math.random() * 4 | 0], f: [150, 135, 160], alt: 0, dauer: zf(4, 8) });
+			for (const b of this.blasen) if (b.dauer) { b.alt += dt; b.x += (o.stroemung * 14 + 3) * dt; }
+			this.blasen = this.blasen.filter(b => !b.dauer || b.alt < b.dauer);
+			this._schnee(dt);
 			for (const b of this.blasen) { b.y -= b.v * dt; b.x += Math.sin(this.t * 3 + b.ph) * 14 * dt; }
 			this.blasen = this.blasen.filter(b => b.y > this.oben + 4);
 
@@ -773,7 +835,7 @@
 
 			// Pflanzen: Wuchs nach Licht, Feder für Berührungen
 			for (const p of this.pflanzen) {
-				const hell = this._lichtBei(p.x * this.cw, this.unten - this.ch * 2)[1];
+				const hell = this.welt.sonne < .5 ? .7 : this._lichtBei(p.x * this.cw, this.unten - this.ch * 2)[1];
 				for (const s of p.triebe) {
 					this._wuchs(p, s, hell, dt, pflege);
 					s.bv += (-s.b * 14 - s.bv * 2.6) * dt;
@@ -784,6 +846,20 @@
 					if (Math.abs(Math.hypot(dx, this.unten * .8 - w.y) - w.r) < 26) for (const s of p.triebe) s.bv += Math.sign(dx) * w.s * 70 * dt;
 				}
 			}
+		}
+
+		/** Meeresschnee: Flocken rieseln durchs ganze Becken */
+		_schnee(dt) {
+			const soll = this.welt.schnee ? Math.round(this.W * this.H / 16000 * this.welt.schnee) : 0;
+			this.flocken = this.flocken || [];
+			while (this.flocken.length < soll) this.flocken.push({ x: zf(0, this.W), y: this.welt === this.bepflanzt ? zf(0, this.unten) : zf(-this.H, 0), v: zf(5, 13), ph: zf(0, 6), c: ".,'`"[Math.random() * 4 | 0] });
+			for (const s of this.flocken) {
+				s.y += s.v * dt; s.x += (Math.sin(this.t * .5 + s.ph) * 5 + this.o.stroemung * 6) * dt;
+				if (s.x > this.W) s.x = 0;
+				if (s.y > this.unten) { if (soll) { s.y = -5; s.x = zf(0, this.W); } else s.weg = true; }
+				if (!soll) s.y += 60 * dt;
+			}
+			if (!soll || this.flocken.length > soll) this.flocken = this.flocken.filter((s, i) => !s.weg && (!soll || i < soll));
 		}
 
 		/** Wuchs eines Triebs: im Pflegemodus altert und welkt er, sonst wird er ab und zu gestutzt */
@@ -1031,7 +1107,7 @@
 				if (!f.platz) { f.weg = true; return; }
 				f.aus = 0; f.dreh = f.seite = Math.random() < .5 ? -1 : 1;
 			}
-			const p = f.platz, loch = Math.round(p.x) * this.cw, z = this.zeiger;
+			const p = f.platz, [lx, ly] = p.D.loch || [0, 1], loch = (Math.round(p.x) + lx) * this.cw, z = this.zeiger;
 			for (const w of this.wellen) {
 				if (f.welle >= w.nr || w.r < Math.hypot(loch - w.x, f.y - w.y)) continue;
 				f.welle = w.nr;
@@ -1051,7 +1127,7 @@
 			if (f.geht && f.aus < 0) { f.weg = true; return; }
 			f.clip = loch - f.dreh * this.cw * 3;
 			f.x = f.clip + f.dreh * (f.aus * breit - breit / 2);
-			f.y = (this.bodenZ[kl(Math.round(p.x), 0, this.cols - 1)] - 1) * this.ch + Math.sin(this.t * .9 + f.ph) * 2;
+			f.y = (this.bodenZ[kl(Math.round(p.x), 0, this.cols - 1)] - ly) * this.ch + Math.sin(this.t * .9 + f.ph) * 2;
 			f.vx = f.dreh * 22; f.vy = 0; f.ph += dt * 2.2;
 		}
 
@@ -1086,7 +1162,7 @@
 			const { a } = f, o = this.o, z = this.zeiger, W = this.W;
 			const scheu = a.scheu * o.scheu, neugier = a.neugier * o.neugier * f.eigen;
 			const hb = a.fig.b * this.cw * f.z / 2, hh = a.fig.h * this.ch * f.z / 2;
-			const schlaf = a.qualle ? 0 : kl((this.dunkel - .45) * 2, 0, 1) * (1 - f.angst);
+			const schlaf = a.qualle || this.welt.sonne < .5 ? 0 : kl((this.dunkel - .45) * 2, 0, 1) * (1 - f.angst);
 			f.hunger = Math.min(1, f.hunger + dt / 150);
 			if (f.gross < 1) { f.gross = Math.min(1, f.gross + dt * o.lebenstempo / 40); f.z = f.gz * (.5 + .5 * f.gross); }
 			f.angst = Math.max(0, f.angst - dt * .28);
@@ -1124,6 +1200,12 @@
 				if (g.a.raeuber && !a.boden && !a.qualle && d < 190) {
 					const k = (1 - d / 190) * 4;
 					zx -= dx / d * k; zy -= dy / d * k; f.angst = Math.max(f.angst, k * .3 * o.scheu); eile = Math.max(eile, k * .5);
+				}
+				/* Das Licht des Anglers lockt Kleine an, bis sie ihn erkennen */
+				if (g.a.lockt && a.klein && !a.boden && d < 260 && f.angst < .25) {
+					const [x, y] = g.a.laterne, lx = g.x + g.dreh * (x + .5 - g.a.fig.b / 2) * this.cw - f.x, ly = g.y + (y - (g.a.fig.h - 1) / 2) * this.ch - f.y, e = Math.hypot(lx, ly) || 1;
+					if (e > 34) { zx += lx / e * .7; zy += ly / e * .7; }
+					else { f.angst = .8; f.vx -= lx / e * 160; f.vy -= ly / e * 90; if (!(g.satt > 0)) { g.satt = .6; if (o.gefuehle) this._symbol(g.x + g.dreh * hb, g.y + 14, 'schnapp', [255, 210, 170], .8); } }
 				}
 				/* Neuankömmlinge werden beäugt, aber mit Abstand */
 				if (g.fremd > .25 && !f.fremd && neugier > .15 && d < 280 && f.angst < .3 && !a.boden && !a.schwarm + neugier > .5 && g.zuschauer < 3) {
@@ -1177,6 +1259,25 @@
 				for (const p of this.pflanzen) if (p.P.deckung) { const d = Math.abs(p.x * this.cw - f.x) * .5 + Math.abs(p.x * this.cw - lieb); if (d < bd) { bd = d; best = p; } }
 				if (best) { zx = zx * .4 + kl((best.x * this.cw - f.x) / 60, -1, 1) * f.fremd * 1.3; zy += kl((this.unten - 70 - f.y) / 90, -1, 1) * f.fremd * .8; }
 			}
+
+			/* Vor Tauchern weichen alle etwas zurück */
+			for (const g of this.gaeste) if (g.a.vorn) {
+				const [gx, gy] = this._gastOrt(g), dx = f.x - gx, dy = f.y - gy, r = g.fig.b * this.cw * .5 + 50, d = Math.hypot(dx, dy * 1.4) || 1;
+				if (d < r) { const k = (1 - d / r) * 2.6; zx += dx / d * k; zy += dy / d * k; }
+			}
+
+			/* Das Wrack ist ein Versteck: erschrockene Kleine schlüpfen hinein und warten ab */
+			f.drin = f.drin || 0;
+			const wr = a.klein && !a.boden && !f.geht && this.wrack && this.bau === 1 ? this.wrack : null;
+			if (wr && (f.angst > .45 || f.flucht)) {
+				const dx = (wr.x + wr.D.loch[0]) * this.cw - f.x, dy = this._bodenY(wr.x * this.cw) - wr.D.loch[1] * this.ch - f.y, d = Math.hypot(dx, dy) || 1;
+				if (!f.flucht && d < 620) f.flucht = zf(5, 12);
+				if (f.flucht) {
+					f.flucht = Math.max(0, f.flucht - dt);
+					zx = dx / d * Math.min(2.5, d / 12); zy = dy / d * Math.min(2.5, d / 12); if (d > 30) eile = Math.max(eile, 1.2);
+				}
+				f.drin += ((f.flucht && d < 45 ? 1 : 0) - f.drin) * Math.min(1, dt * 4);
+			} else { f.flucht = 0; f.drin = Math.max(0, f.drin - dt * 2); }
 
 			/* Bewohner bleiben bei ihrer Pflanze und verkriechen sich darin */
 			if (a.wohnt && !f.geht) {
@@ -1339,11 +1440,11 @@
 			this._licht();
 
 			/* 1. Wasser: Hintergrundfarbe und Zeichen nach Helligkeit */
-			const drift = t * 1.1 * o.stroemung, oz = Math.floor(this.oben / ch);
+			const drift = t * 1.1 * o.stroemung, oz = Math.floor(this.oben / ch), flaeche = this.bepflanzt.oberflaeche;
 			for (let y = 0, i = 0, j = 0, k = 0; y < rows; y++) {
 				const tief = kl((y - oz) / (rows - oz), 0, 1);
 				const r = pal.oben[0] + (pal.unten[0] - pal.oben[0]) * tief, g = pal.oben[1] + (pal.unten[1] - pal.oben[1]) * tief, b = pal.oben[2] + (pal.unten[2] - pal.oben[2]) * tief;
-				const luft = y < oz;
+				const luft = y < oz && flaeche;
 				for (let x = 0; x < cols; x++, i++, j += 3, k += 4) {
 					const h = luft ? .1 : .4;
 					gd[k] = r * L[j] * h + 3; gd[k + 1] = g * L[j + 1] * h + 5; gd[k + 2] = b * L[j + 2] * h + 9;
@@ -1358,7 +1459,7 @@
 
 			/* 2. Oberfläche */
 			const stark = .5 + o.stroemung * .6;
-			for (let x = 0; x < cols; x++) {
+			if (flaeche) for (let x = 0; x < cols; x++) {
 				const s = Math.sin(x * .21 + t * 1.3 * stark) + Math.sin(x * .083 - t * .8 * stark) * 1.1;
 				this._setz(x, oz, s > .95 ? 94 : s > -.6 ? 126 : 45, 190, 235, 250, .16);
 				if (s < -.9) this._setz(x, oz + 1, 126, 120, 190, 220, .08);
@@ -1378,8 +1479,8 @@
 				// beim Wechsel der Welt versinkt sie im Sand
 				const D = p.D, x0 = Math.round(p.x) - (D.fig.b >> 1), y0 = this.bodenZ[kl(Math.round(p.x), 0, cols - 1)] - D.fig.h + 1, tief = Math.round((1 - this.bau) * D.fig.h);
 				for (let y = 0; y < D.fig.h - tief; y++) {
-					const z = D.fig.rechts[y], a = z.search(/\S/), e = z.trimEnd().length;
-					for (let x = a; x < e; x++) this._setz(x0 + x, y0 + y + tief, z.charCodeAt(x), ...(D.palette && D.palette[D.fig.fr[y][x]] || D.farbe || D.palette.s), .05);
+					const z = D.fig.rechts[y], a = z.search(/\S/), e = z.trimEnd().length, offen = D.voll && y < (D.fig.h < 9 ? 3 : D.voll);
+					for (let x = a; x < e; x++) if (!offen || z[x] !== ' ') this._setz(x0 + x, y0 + y + tief, z.charCodeAt(x), ...(D.palette && D.palette[D.fig.fr[y][x]] || D.farbe || D.palette.s), D.eigen || .05);
 				}
 			};
 			for (const p of this.dekos) if (!p.D.hoehle) deko(p);
@@ -1404,7 +1505,7 @@
 			ctx.drawImage(grund, 0, 0, cols * cw, rows * ch);
 			this._mal = pal.mono;
 			ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-			for (const w of this.gaeste) this._gastMalen(w);
+			for (const w of this.gaeste) if (!w.a.vorn) this._gastMalen(w);
 			const g = glyph.getContext('2d');
 			g.setTransform(dpr, 0, 0, dpr, 0, 0);
 			g.globalCompositeOperation = 'source-over';
@@ -1423,7 +1524,14 @@
 			ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
 			this._mal = pal.mono;
 			this._schrift(1);
-			for (const b of this.blasen) this._glyph(b.c, b.x, b.y, [190, 235, 255], this._lichtBei(b.x, b.y), .2);
+			for (const s of this.flocken || []) this._glyph(s.c, s.x, s.y, [170, 190, 215], this._lichtBei(s.x, s.y), .22);
+			for (const b of this.blasen) {
+				if (b.dauer) ctx.globalAlpha = Math.max(0, 1 - b.alt / b.dauer);
+				this._glyph(b.c, b.x, b.y, b.f || [190, 235, 255], this._lichtBei(b.x, b.y), .2);
+				ctx.globalAlpha = 1;
+			}
+			for (const w of this.gaeste) if (w.a.vorn) this._gastMalen(w);
+			this._schrift(1);
 			for (const p of this.futter) this._glyph(p.c, p.x, p.y, [255, 190, 110], this._lichtBei(p.x, p.y), .35);
 			for (const d of this.dinge) this._ding(d);
 			for (const f of this.fische) if (!f.a.scheibe) this._fischMalen(f);
@@ -1586,9 +1694,9 @@
 			let px = f.x, py = f.y;
 			if (o.raster) { px = Math.round(px / cw) * cw; py = Math.round(py / ch) * ch; }
 			this._schrift(f.z);
-			this.ctx.globalAlpha = f.tot ? kl((14 - f.tot) / 6, 0, 1) : Math.max(0, f.klar ?? 1);
+			this.ctx.globalAlpha = f.tot ? kl((14 - f.tot) / 6, 0, 1) : Math.max(0, f.klar ?? 1) * (1 - .88 * (f.drin || 0));
 			const l = this._lichtBei(f.x, f.y), blass = f.tot ? .8 : f.fremd * .55, eigen = a.leuchtet ? .35 + this.dunkel * .4 : .32;
-			const lauf = Math.hypot(f.vx, f.vy), amp = o.raster || a.steif || a.qualle || a.scheibe || f.tot ? 0 : Math.min(3.2, .5 + lauf * .028) * f.z;
+			const lauf = Math.hypot(f.vx, f.vy), amp = o.raster || a.steif || a.qualle || a.scheibe || f.tot ? 0 : Math.min(3.2, .5 + lauf * .028) * f.z * (a.wellig || 1);
 			const steig = o.raster || a.wohnt && a.steif || a.qualle || a.scheibe || f.tot ? 0 : kl(f.vy / (Math.abs(f.vx) + 26), -.35, .35);
 			// beim Wenden rücken die Zeichen zusammen; wer zu dicht stünde, entfällt
 			const schritt = Math.max(1, Math.round(.62 / s));
@@ -1600,8 +1708,9 @@
 				const vonKopf = links ? x / fig.b : 1 - (x + 1) / fig.b;
 				const welle = Math.sin(f.ph * 1.6 - vonKopf * 4.2) * amp * vonKopf;
 				let p = f.pal[farben[y][x]] || [220, 220, 220];
+				if (a.schillert && a.schillert.includes(farben[y][x])) p = hsl(t * 90 + y * 35 + x * 22 + f.ph * 4, .9, .66);
 				if (blass) p = [p[0] + (165 - p[0]) * blass, p[1] + (175 - p[1]) * blass, p[2] + (185 - p[2]) * blass];
-				this._glyph(c, px + rel, py + (y - (fig.h - 1) / 2) * ch * f.z + welle + steig * rel * sg, p, l, eigen + (f.satt > .3 ? .3 : 0));
+				this._glyph(c, px + rel, py + (y - (fig.h - 1) / 2) * ch * f.z + welle + steig * rel * sg, p, l, (a.glueht && a.glueht.includes(farben[y][x]) ? .55 + this.dunkel * .5 : eigen) + (f.satt > .3 ? .3 : 0));
 			}
 		}
 
