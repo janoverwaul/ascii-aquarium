@@ -1,5 +1,5 @@
 /*!
- * core.js – Kern des ASCII-Aquariums, Version 0.6.0
+ * core.js – Kern des ASCII-Aquariums, Version 0.6.1
  * Simulation, Licht und Zeichnen auf einem Canvas, ohne Abhängigkeiten.
  *
  *   <script src="arten.js"></script>
@@ -16,7 +16,7 @@
 	'use strict';
 
 	const { WELTEN, FISCHE, FREMDKOERPER } = global.AquariumArten;
-	const VERSION = '0.6.0';
+	const VERSION = '0.6.1';
 
 	const STANDARD = {
 		// Modus: 'unterhaltung' pflegt sich selbst, 'pflege' lebt, stirbt und veralgt
@@ -483,11 +483,16 @@
 			this.gaeste = this.gaeste.filter(g => !g.weg);
 		}
 
+		/** Mitte des Gastes in Pixeln */
+		_gastOrt(g) {
+			const h = g.fig.h * this.ch, oben = this.oben + this.ch * 1.5;
+			return [g.x, oben + Math.max(0, this.unten - oben - h) * g.tief + h / 2 + Math.sin(this.t * .35 + g.ph) * this.ch * .8];
+		}
+
 		/** nur der Umriss, durchsichtig, hinter Wasser und Pflanzen; frei zwischen den Zellen, damit er ruhig gleitet */
 		_gastMalen(g) {
 			const { cw, ch, t, ctx } = this, fig = g.fig, z = g.r > 0 ? fig.rechts : fig.links;
-			const oben = this.oben + ch * 1.5, platz = Math.max(0, this.unten - oben - fig.h * ch);
-			const x0 = g.x - fig.b * cw / 2, y0 = oben + platz * g.tief + Math.sin(t * .35 + g.ph) * ch * .8;
+			const [mx, my] = this._gastOrt(g), x0 = mx - fig.b * cw / 2, y0 = my - fig.h * ch / 2;
 			this._schrift(1);
 			ctx.globalAlpha = kl(g.da, 0, 1);
 			for (let x = 0; x < fig.b; x++) {
@@ -537,7 +542,16 @@
 			const d = this.dinge.findIndex(d => Math.abs(d.x - x) < 34 && Math.abs(d.y - y) < 30);
 			if (d >= 0) { this.dinge.splice(d, 1); this._symbol(x, y, '\\_/', [255, 255, 255], 1); return true; }
 			const f = this._fischBei(x, y, 34);
-			if (!f) return false;
+			if (!f) {
+				// dahinter vielleicht ein Gast wie der Wal
+				const g = this.gaeste.findIndex(g => { const [cx, cy] = this._gastOrt(g); return ((x - cx) / (g.fig.b * this.cw / 2)) ** 2 + ((y - cy) / (g.fig.h * this.ch / 2 + 10)) ** 2 < 1; });
+				if (g < 0) return false;
+				const { art } = this.gaeste.splice(g, 1)[0];
+				this._symbol(x, y, '\\____/', [255, 255, 255], 1);
+				this.welle(x, y, .6);
+				this._melden('gefangen', { art });
+				return true;
+			}
 			this.fische.splice(this.fische.indexOf(f), 1);
 			if (this.o.modus === 'pflege' && (f.a.beute || f.a.raeuber)) this._zaehlen();
 			else if (f.a.raeuber) this.setOptionen({ raeuber: false });
